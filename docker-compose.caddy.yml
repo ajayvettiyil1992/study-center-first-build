@@ -1,0 +1,21 @@
+# Adds Caddy in front of Nginx for automatic HTTPS on every organization subdomain and verified custom
+# domain (on-demand TLS). Use together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
+services:
+  nginx:
+    ports: !reset []          # Caddy owns ports 80/443 now
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [nginx]
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,197 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Stitch design system: tinted canvas #FAF8FF, white Tier-1 cards, slate-900 ink. */
+    --background: 250 100% 99%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 221 83% 45%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 230 60% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 210 40% 94%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214 32% 91%;
+    --input: 214 32% 88%;
+    --ring: 221 83% 45%;
+    --radius: 1rem;
+    --sidebar: 222 47% 11%;
+    --sidebar-foreground: 214 32% 85%;
+
+    --seat-available: 142 76% 36%;
+    --seat-selected: 224 76% 48%;
+    --seat-held: 38 92% 50%;
+    --seat-occupied: 0 72% 51%;
+    --seat-reserved: 271 76% 53%;
+    --seat-maintenance: 215 16% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+}
+
+/* Public site: decorative backgrounds that follow the brand colour (--primary). */
+@layer utilities {
+  .bg-dots {
+    background-image: radial-gradient(hsl(var(--primary) / 0.14) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  .bg-hero-glow {
+    background:
+      radial-gradient(60% 60% at 85% 10%, hsl(var(--primary) / 0.18), transparent 70%),
+      radial-gradient(45% 50% at 0% 100%, hsl(var(--primary) / 0.10), transparent 70%);
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/* ── Motion ──────────────────────────────────────────────────────────────
+   Scroll reveal: elements with [data-reveal] fade up when they enter the viewport
+   (RevealObserver adds [data-revealed]). Children of [data-reveal-stagger] follow
+   one after another. Everything is switched off for prefers-reduced-motion. */
+@layer utilities {
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  [data-reveal][data-revealed] {
+    opacity: 1;
+    transform: none;
+  }
+  [data-reveal-stagger] > * {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  [data-reveal-stagger][data-revealed] > * {
+    opacity: 1;
+    transform: none;
+  }
+  [data-reveal-stagger] > *:nth-child(2) { transition-delay: 70ms; }
+  [data-reveal-stagger] > *:nth-child(3) { transition-delay: 140ms; }
+  [data-reveal-stagger] > *:nth-child(4) { transition-delay: 210ms; }
+  [data-reveal-stagger] > *:nth-child(5) { transition-delay: 280ms; }
+  [data-reveal-stagger] > *:nth-child(6) { transition-delay: 350ms; }
+  [data-reveal-stagger] > *:nth-child(7) { transition-delay: 420ms; }
+  [data-reveal-stagger] > *:nth-child(8) { transition-delay: 490ms; }
+  [data-reveal-stagger] > *:nth-child(n + 9) { transition-delay: 540ms; }
+
+  /* Entrance stagger for content that is visible immediately (dashboards, lists). */
+  .stagger-in > * {
+    animation: fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .stagger-in > *:nth-child(2) { animation-delay: 60ms; }
+  .stagger-in > *:nth-child(3) { animation-delay: 120ms; }
+  .stagger-in > *:nth-child(4) { animation-delay: 180ms; }
+  .stagger-in > *:nth-child(5) { animation-delay: 240ms; }
+  .stagger-in > *:nth-child(6) { animation-delay: 300ms; }
+  .stagger-in > *:nth-child(7) { animation-delay: 360ms; }
+  .stagger-in > *:nth-child(n + 8) { animation-delay: 400ms; }
+
+  /* Hover lift for interactive cards. */
+  .lift {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 14px 30px -8px rgba(15, 23, 42, 0.14);
+  }
+
+  /* Shimmering skeleton. */
+  .shimmer {
+    background: linear-gradient(90deg, hsl(var(--muted)) 0%, hsl(var(--muted) / 0.4) 40%, hsl(var(--muted)) 80%);
+    background-size: 200% 100%;
+    animation: shimmer 1.8s linear infinite;
+  }
+
+  /* Slowly moving brand gradient on text. */
+  .text-gradient-animate {
+    background-image: linear-gradient(90deg, hsl(var(--primary)), #7c3aed, #0ea5e9, hsl(var(--primary)));
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gradient-x 8s ease infinite;
+  }
+}
+
+/* Seat map: colours glide between states, free seats lift on hover, a newly selected seat pops. */
+.seat-tile {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.seat-tile rect {
+  transition: fill 0.35s ease, stroke 0.35s ease;
+}
+[data-state="available"][role="button"]:hover > .seat-tile {
+  transform: scale(1.08);
+}
+[data-state="selected"] > .seat-tile {
+  animation: seat-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+[data-state="held"] > .seat-tile {
+  animation: seat-breathe 2.4s ease-in-out infinite;
+}
+@keyframes seat-pop {
+  0% { transform: scale(0.85); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes seat-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes gradient-x {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  [data-reveal], [data-reveal-stagger] > * {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .motion-safe-pulse {
+    animation: none !important;
+  }
+}

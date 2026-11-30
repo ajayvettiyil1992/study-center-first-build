@@ -1,0 +1,87 @@
+import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
+
+export default {
+  darkMode: ["class"],
+  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  theme: {
+    container: { center: true, padding: "1rem", screens: { "2xl": "1280px" } },
+    extend: {
+      fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"] },
+      colors: {
+        border: "hsl(var(--border))",
+        input: "hsl(var(--input))",
+        ring: "hsl(var(--ring))",
+        background: "hsl(var(--background))",
+        foreground: "hsl(var(--foreground))",
+        primary: { DEFAULT: "hsl(var(--primary))", foreground: "hsl(var(--primary-foreground))" },
+        secondary: { DEFAULT: "hsl(var(--secondary))", foreground: "hsl(var(--secondary-foreground))" },
+        destructive: { DEFAULT: "hsl(var(--destructive))", foreground: "hsl(var(--destructive-foreground))" },
+        muted: { DEFAULT: "hsl(var(--muted))", foreground: "hsl(var(--muted-foreground))" },
+        accent: { DEFAULT: "hsl(var(--accent))", foreground: "hsl(var(--accent-foreground))" },
+        card: { DEFAULT: "hsl(var(--card))", foreground: "hsl(var(--card-foreground))" },
+        popover: { DEFAULT: "hsl(var(--popover))", foreground: "hsl(var(--popover-foreground))" },
+        sidebar: { DEFAULT: "hsl(var(--sidebar))", foreground: "hsl(var(--sidebar-foreground))" },
+        seat: {
+          available: "hsl(var(--seat-available))",
+          selected: "hsl(var(--seat-selected))",
+          held: "hsl(var(--seat-held))",
+          occupied: "hsl(var(--seat-occupied))",
+          reserved: "hsl(var(--seat-reserved))",
+          maintenance: "hsl(var(--seat-maintenance))",
+        },
+      },
+      borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 4px)", sm: "calc(var(--radius) - 8px)" },
+      // Stitch elevation tiers (slate-tinted, ultra-diffused).
+      boxShadow: {
+        tier1: "0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 6px 16px -4px rgba(15, 23, 42, 0.06)",
+        tier2: "0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 10px 25px -5px rgba(15, 23, 42, 0.08)",
+        tier3: "0 20px 25px -5px rgba(15, 23, 42, 0.10), 0 10px 10px -5px rgba(15, 23, 42, 0.04)",
+        glow: "0 0 0 4px rgba(29, 78, 216, 0.20)",
+      },
+      letterSpacing: { display: "-0.03em", headline: "-0.025em" },
+      // Motion system (all disabled under prefers-reduced-motion in index.css).
+      keyframes: {
+        "fade-up": { from: { opacity: "0", transform: "translateY(14px)" }, to: { opacity: "1", transform: "none" } },
+        "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+        "page-in": { from: { opacity: "0", transform: "translateY(10px) scale(0.995)" }, to: { opacity: "1", transform: "none" } },
+        pop: { "0%": { opacity: "0", transform: "scale(0.6)" }, "70%": { opacity: "1", transform: "scale(1.06)" }, "100%": { transform: "scale(1)" } },
+        float: { "0%,100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-10px)" } },
+        "float-tilt": { "0%,100%": { transform: "translateY(0) rotate(0deg)" }, "50%": { transform: "translateY(-8px) rotate(-1.5deg)" } },
+        blob: {
+          "0%,100%": { transform: "translate(0,0) scale(1)" },
+          "33%": { transform: "translate(30px,-40px) scale(1.08)" },
+          "66%": { transform: "translate(-25px,20px) scale(0.94)" },
+        },
+        shimmer: { from: { backgroundPosition: "200% 0" }, to: { backgroundPosition: "-200% 0" } },
+        "gradient-x": { "0%,100%": { backgroundPosition: "0% 50%" }, "50%": { backgroundPosition: "100% 50%" } },
+        scan: { "0%": { top: "6%", opacity: "0" }, "10%": { opacity: "1" }, "90%": { opacity: "1" }, "100%": { top: "90%", opacity: "0" } },
+        grow: { from: { width: "0%" }, to: { width: "var(--grow-to, 100%)" } },
+        "ring-pulse": { "0%": { boxShadow: "0 0 0 0 hsl(var(--primary) / 0.45)" }, "100%": { boxShadow: "0 0 0 12px hsl(var(--primary) / 0)" } },
+        wiggle: { "0%,8%,100%": { transform: "rotate(0)" }, "2%": { transform: "rotate(14deg)" }, "4%": { transform: "rotate(-12deg)" }, "6%": { transform: "rotate(8deg)" } },
+        "seat-cycle": {
+          "0%,30%": { fill: "#F0FDF4", stroke: "hsl(var(--seat-available))" },
+          "40%,62%": { fill: "#FFFBEB", stroke: "hsl(var(--seat-held))" },
+          "72%,100%": { fill: "#FEF2F2", stroke: "#FCA5A5" },
+        },
+      },
+      animation: {
+        "fade-up": "fade-up 0.55s cubic-bezier(0.22,1,0.36,1) both",
+        "fade-in": "fade-in 0.4s ease-out both",
+        "page-in": "page-in 0.45s cubic-bezier(0.22,1,0.36,1) both",
+        pop: "pop 0.45s cubic-bezier(0.34,1.56,0.64,1) both",
+        float: "float 6s ease-in-out infinite",
+        "float-slow": "float-tilt 9s ease-in-out infinite",
+        blob: "blob 18s ease-in-out infinite",
+        shimmer: "shimmer 1.8s linear infinite",
+        "gradient-x": "gradient-x 8s ease infinite",
+        scan: "scan 2.6s ease-in-out infinite",
+        grow: "grow 1.1s cubic-bezier(0.22,1,0.36,1) both",
+        "ring-pulse": "ring-pulse 1.8s ease-out infinite",
+        wiggle: "wiggle 6s ease-in-out infinite",
+        "seat-cycle": "seat-cycle 7s ease-in-out infinite",
+      },
+    },
+  },
+  plugins: [animate],
+} satisfies Config;

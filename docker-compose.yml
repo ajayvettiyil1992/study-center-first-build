@@ -1,0 +1,80 @@
+# Production-style stack. Copy .env.example to .env and set real secrets first.
+#   docker compose up -d --build
+name: study-center
+
+x-backend: &backend
+  build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
+  env_file: .env
+  environment:
+    DJANGO_STATIC_ROOT: /srv/static
+    DJANGO_MEDIA_ROOT: /srv/media
+  volumes:
+    - static:/srv/static
+    - media:/srv/media
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-study_center}
+      POSTGRES_USER: ${POSTGRES_USER:-study_center}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+    restart: unless-stopped
+
+  # One-shot release step: migrations, role sync, static files.
+  migrate:
+    <<: *backend
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py sync_roles && python manage.py collectstatic --noinput"]
+    healthcheck: { disable: true }
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  backend:
+    <<: *backend
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency", "2"]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "config", "beat", "-l", "info"]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  nginx:
+    build: { context: ., dockerfile: infrastructure/docker/frontend.Dockerfile }
+    ports: ["${HTTP_PORT:-80}:80"]
+    volumes:
+      - static:/srv/static:ro
+      - media:/srv/media:ro
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  static:
+  media:

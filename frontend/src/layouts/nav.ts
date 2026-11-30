@@ -1,0 +1,87 @@
+import {
+  Armchair,
+  BarChart3,
+  Bell,
+  Box,
+  Building,
+  Building2,
+  CalendarDays,
+  CreditCard,
+  DoorOpen,
+  FileClock,
+  Globe,
+  Grid3x3,
+  Layers,
+  LayoutDashboard,
+  LayoutTemplate,
+  type LucideIcon,
+  PenTool,
+  Receipt,
+  ScanLine,
+  Settings,
+  ShieldCheck,
+  Ticket,
+  UserSquare2,
+  Users,
+} from "lucide-react";
+
+export interface NavItem {
+  label: string;
+  to: string;
+  icon: LucideIcon;
+  /** Permission required to see the item (UI hint only; the API enforces it). */
+  permission?: string;
+  /** Extra words for the top-bar "jump to" search. */
+  keywords?: string;
+}
+
+/** Admin navigation, grouped as in the Stitch admin designs. */
+export const ADMIN_NAV: { section: string; items: NavItem[] }[] = [
+  {
+    section: "",
+    items: [{ label: "Overview", to: "/admin", icon: LayoutDashboard, keywords: "dashboard home" }],
+  },
+  {
+    section: "Operations",
+    items: [
+      { label: "Bookings", to: "/admin/bookings", icon: CalendarDays, permission: "bookings.view", keywords: "reservations seats" },
+      { label: "Check-in", to: "/admin/check-in", icon: ScanLine, permission: "bookings.checkin", keywords: "qr scan front desk attendance" },
+      { label: "Customers", to: "/admin/customers", icon: Users, permission: "customers.manage", keywords: "students crm members" },
+      { label: "Memberships", to: "/admin/memberships", icon: UserSquare2, permission: "memberships.manage", keywords: "plans subscriptions passes" },
+      { label: "Events", to: "/admin/events", icon: Ticket, permission: "events.view", keywords: "workshops exams calendar" },
+      { label: "Event templates", to: "/admin/event-templates", icon: LayoutTemplate, permission: "templates.manage" },
+    ],
+  },
+  {
+    section: "Spaces",
+    items: [
+      { label: "Branches", to: "/admin/branches", icon: Building, permission: "branches.view", keywords: "centers locations" },
+      { label: "Floors", to: "/admin/floors", icon: Layers, permission: "spaces.view" },
+      { label: "Rooms", to: "/admin/rooms", icon: DoorOpen, permission: "spaces.view", keywords: "halls" },
+      { label: "Seats", to: "/admin/seats", icon: Armchair, permission: "spaces.view" },
+      { label: "Seat categories", to: "/admin/seat-categories", icon: Grid3x3, permission: "spaces.view", keywords: "premium standard" },
+      { label: "Room designer", to: "/admin/designer", icon: PenTool, permission: "layouts.manage", keywords: "floor plan layout editor" },
+      { label: "Seating templates", to: "/admin/seating-templates", icon: LayoutTemplate, permission: "templates.manage" },
+      { label: "3D preview", to: "/admin/preview-3d", icon: Box, permission: "spaces.view" },
+    ],
+  },
+  {
+    section: "Money",
+    items: [
+      { label: "Pricing", to: "/admin/pricing", icon: Receipt, permission: "pricing.manage", keywords: "rates promo codes discounts tax" },
+      { label: "Payments", to: "/admin/payments", icon: CreditCard, permission: "payments.view", keywords: "refunds invoices razorpay" },
+      { label: "Reports", to: "/admin/reports", icon: BarChart3, permission: "reports.view", keywords: "analytics revenue occupancy export" },
+    ],
+  },
+  {
+    section: "Setup",
+    items: [
+      { label: "Staff & roles", to: "/admin/staff", icon: ShieldCheck, permission: "staff.view", keywords: "permissions team users" },
+      { label: "Notifications", to: "/admin/notifications", icon: Bell, permission: "settings.manage", keywords: "email sms whatsapp templates" },
+      { label: "Site & branding", to: "/admin/site", icon: Globe, permission: "organization.manage", keywords: "domain subdomain logo colours razorpay keys" },
+      { label: "Settings", to: "/admin/settings", icon: Settings, permission: "settings.manage", keywords: "booking rules policy" },
+      { label: "Audit log", to: "/admin/audit-logs", icon: FileClock, permission: "audit.view", keywords: "history activity" },
+      { label: "Organizations", to: "/admin/organizations", icon: Building2, permission: "organization.view", keywords: "tenants platform" },
+    ],
+  },
+];

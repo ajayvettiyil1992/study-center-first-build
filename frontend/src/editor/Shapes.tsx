@@ -1,0 +1,130 @@
+import { Arc, Circle, Group, Line, Rect, Text } from "react-konva";
+import type { LayoutObject } from "./types";
+
+export const SEAT_FALLBACK = "#64748b";
+
+interface ShapeProps {
+  obj: LayoutObject;
+  color?: string;
+  selected: boolean;
+  problem: boolean;
+  /** Screen px per cm, used to keep strokes and text readable at any zoom. */
+  zoom: number;
+}
+
+function hairline(zoom: number, px = 1) {
+  return px / zoom;
+}
+
+/** Draws an object in its local box (0..width, 0..height). */
+export function ObjectShape({ obj, color, selected, problem, zoom }: ShapeProps) {
+  const { width: w, height: h } = obj;
+  const accent = problem ? "#dc2626" : selected ? "#2563eb" : undefined;
+  const strokeW = hairline(zoom, selected || problem ? 2 : 1);
+
+  switch (obj.type) {
+    case "seat": {
+      const fill = color ?? SEAT_FALLBACK;
+      const deskH = h * 0.42;
+      const fontSize = Math.max(6, Math.min(w, h) * 0.26);
+      return (
+        <Group>
+          {/* hit area */}
+          <Rect width={w} height={h} fill="transparent" />
+          {/* desk at the front (local top) */}
+          <Rect width={w} height={deskH} cornerRadius={Math.min(w, h) * 0.06} fill="#f1f5f9" stroke={accent ?? "#94a3b8"} strokeWidth={strokeW} />
+          {/* chair behind the desk */}
+          <Rect
+            x={w * 0.14}
+            y={deskH + h * 0.06}
+            width={w * 0.72}
+            height={h * 0.5}
+            cornerRadius={Math.min(w, h) * 0.12}
+            fill={fill}
+            stroke={accent ?? "rgba(15,23,42,0.35)"}
+            strokeWidth={strokeW}
+          />
+          {obj.properties?.hasPowerSocket ? <Circle x={w * 0.88} y={deskH * 0.5} radius={Math.min(w, h) * 0.06} fill="#f59e0b" /> : null}
+          {obj.properties?.tier === "premium" ? <Rect x={w * 0.06} y={deskH * 0.25} width={w * 0.08} height={deskH * 0.5} fill="#a855f7" /> : null}
+          <Text
+            text={obj.seatNumber ?? ""}
+            width={w}
+            y={deskH / 2 - fontSize / 2}
+            align="center"
+            fontSize={fontSize}
+            fontStyle="bold"
+            fill={problem ? "#dc2626" : "#0f172a"}
+            listening={false}
+          />
+        </Group>
+      );
+    }
+    case "desk":
+      return <Rect width={w} height={h} cornerRadius={4} fill="#e7d3b5" stroke={accent ?? "#a8865c"} strokeWidth={strokeW} />;
+    case "chair":
+      return (
+        <Group>
+          <Rect width={w} height={h} cornerRadius={Math.min(w, h) * 0.25} fill="#cbd5e1" stroke={accent ?? "#64748b"} strokeWidth={strokeW} />
+          <Rect y={h * 0.78} width={w} height={h * 0.22} cornerRadius={Math.min(w, h) * 0.1} fill="#94a3b8" />
+        </Group>
+      );
+    case "table":
+      return <Rect width={w} height={h} cornerRadius={6} fill="#ead9bf" stroke={accent ?? "#a8865c"} strokeWidth={strokeW} />;
+    case "round_table":
+      return (
+        <Group>
+          <Rect width={w} height={h} fill="transparent" />
+          <Circle x={w / 2} y={h / 2} radius={Math.min(w, h) / 2} scaleX={w >= h ? w / h : 1} scaleY={h > w ? h / w : 1} fill="#ead9bf" stroke={accent ?? "#a8865c"} strokeWidth={strokeW} />
+        </Group>
+      );
+    case "cabinet":
+      return (
+        <Group>
+          <Rect width={w} height={h} fill="#d6d3d1" stroke={accent ?? "#78716c"} strokeWidth={strokeW} />
+          <Line points={[w / 2, 0, w / 2, h]} stroke="#78716c" strokeWidth={hairline(zoom)} />
+        </Group>
+      );
+    case "wall":
+      return <Rect width={w} height={h} fill={obj.properties?.color ?? "#334155"} stroke={accent} strokeWidth={accent ? strokeW : 0} />;
+    case "partition":
+      return <Rect width={w} height={h} fill="#94a3b8" stroke={accent ?? "#64748b"} strokeWidth={strokeW} dash={[6 / zoom, 4 / zoom]} />;
+    case "window":
+      return (
+        <Group>
+          <Rect width={w} height={h} fill="#e0f2fe" stroke={accent ?? "#0284c7"} strokeWidth={strokeW} />
+          <Line points={[0, h / 2, w, h / 2]} stroke="#0284c7" strokeWidth={hairline(zoom)} />
+        </Group>
+      );
+    case "door": {
+      const swing = obj.properties?.swing ?? "right";
+      return (
+        <Group>
+          <Rect width={w} height={h} fill="#fef3c7" stroke={accent ?? "#b45309"} strokeWidth={strokeW} />
+          {swing !== "none" ? (
+            <Arc
+              x={swing === "right" ? 0 : w}
+              y={h}
+              innerRadius={0}
+              outerRadius={w}
+              angle={90}
+              rotation={swing === "right" ? 0 : 90}
+              stroke="#b45309"
+              strokeWidth={hairline(zoom)}
+              dash={[4 / zoom, 3 / zoom]}
+              listening={false}
+            />
+          ) : null}
+        </Group>
+      );
+    }
+    case "label": {
+      const fontSize = obj.properties?.fontSize ?? 24;
+      return (
+        <Group>
+          <Rect width={w} height={h} fill={selected ? "rgba(37,99,235,0.06)" : "transparent"} stroke={accent} strokeWidth={accent ? strokeW : 0} dash={[4 / zoom, 3 / zoom]} />
+          <Text text={obj.label ?? ""} width={w} height={h} align="center" verticalAlign="middle" fontSize={fontSize} fill="#334155" listening={false} />
+        </Group>
+      );
+    }
+  }
+}

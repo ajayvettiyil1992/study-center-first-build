@@ -1,0 +1,7 @@
+-r prod.txt
+pytest>=8.3,<9
+pytest-django>=4.11,<5
+pytest-cov>=6.0,<7
+factory-boy>=3.3,<4
+ruff>=0.11,<0.12
+daphne>=4.1,<5
