@@ -16,30 +16,24 @@ import type { Overview } from "@/types/api";
 import type { Booking } from "@/types/domain";
 import { formatMoney, formatRange } from "@/utils/format";
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
-
 function OccupancyCard({ data, loading }: { data?: Overview; loading: boolean }) {
   const used = data?.occupied_seats ?? 0;
   const total = data?.bookable_seats ?? 0;
   const pct = total ? Math.round((100 * used) / total) : 0;
   return (
-    <div className="relative h-full overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-blue-700 to-indigo-800 bg-[length:200%_200%] p-5 text-white shadow-tier2 animate-gradient-x">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 animate-blob rounded-full bg-white/15 blur-2xl" />
+    <div className="bg-paper-dark relative h-full overflow-hidden rounded-3xl p-5 shadow-tier2">
       <div className="flex items-start justify-between">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">Live occupancy</p>
-        <Armchair className="h-5 w-5 text-white/80" />
+        <p className="paper-label text-white/60">Live occupancy</p>
+        <Armchair className="h-5 w-5 text-white/60" />
       </div>
       <div className="relative">
-      {loading ? <Skeleton className="mt-3 h-8 w-24 bg-white/20" /> : (
+      {loading ? <Skeleton className="mt-3 h-10 w-24 bg-white/15" /> : (
         <>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-4xl font-bold tracking-headline tabular-nums"><CountUp value={pct} />%</span>
-            <span className="text-sm text-white/75">{used} of {total} seats</span>
+            <span className="num-display text-[2.75rem] text-white"><CountUp value={pct} />%</span>
+            <span className="text-[13px] text-white/60">{used} of {total} seats</span>
           </div>
-          <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full animate-grow rounded-full bg-white" style={{ width: `${pct}%`, ["--grow-to" as string]: `${pct}%` }} /></div>
+          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full animate-grow rounded-full bg-primary" style={{ width: `${pct}%`, ["--grow-to" as string]: `${pct}%` }} /></div>
         </>
       )}
       </div>
@@ -74,9 +68,9 @@ export function OverviewPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-headline sm:text-[2rem]">{greeting()}, {user?.full_name.split(" ")[0] ?? ""}</h1>
-          <p className="mt-1.5 text-[15px] text-muted-foreground">Here's what's happening across the branches you manage.</p>
+          <p className="font-mono text-xs text-muted-foreground">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <h1 className="mt-1 text-3xl font-medium tracking-[-0.03em] sm:text-[2.25rem]">Overview</h1>
+          <p className="mt-1.5 text-[15px] text-muted-foreground">Occupancy, bookings and revenue across the branches you manage</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {can(user, "reports.view") ? <Button variant="outline" asChild><Link to="/admin/reports"><BarChart3 /> Reports</Link></Button> : null}
@@ -84,14 +78,14 @@ export function OverviewPage() {
         </div>
       </div>
 
-      <div className="stagger-in grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger-in grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {show("occupied_seats") ? <OccupancyCard data={data} loading={isLoading} /> : null}
         {show("todays_bookings") ? <StatCard label="Bookings today" icon={CalendarCheck} loading={isLoading} value={data?.todays_bookings ?? 0} sub={`${data?.monthly_bookings ?? 0} this month`} to="/admin/bookings" /> : null}
         {show("revenue") ? <StatCard label="Revenue this month" icon={Wallet} loading={isLoading} value={<CountUp value={Number(data?.revenue ?? 0)} format={(n) => formatMoney(n)} />} sub={data?.pending_payments ? `${data.pending_payments} payments in progress` : "Captured payments"} to="/admin/payments" /> : null}
         {show("active_memberships") ? <StatCard label="Active memberships" icon={UserSquare2} loading={isLoading} value={data?.active_memberships ?? 0} sub={`${data?.upcoming_events ?? 0} upcoming events`} to="/admin/memberships" /> : null}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <section>
           <SectionTitle title="Latest bookings" action={canBookings ? <Link to="/admin/bookings" className="inline-flex items-center gap-1">View all <ArrowRight className="h-4 w-4" /></Link> : null} />
           <Card className="overflow-hidden">
@@ -104,7 +98,7 @@ export function OverviewPage() {
                     <li key={b.id} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-muted/40">
                       <Avatar name={b.customer.full_name} />
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2"><span className="truncate font-semibold">{b.customer.full_name}</span><span className="text-xs font-medium text-primary">{b.reference}</span></div>
+                        <div className="flex flex-wrap items-center gap-2"><span className="truncate font-medium">{b.customer.full_name}</span><span className="font-mono text-[11px] text-primary">{b.reference}</span></div>
                         <div className="truncate text-sm text-muted-foreground">{b.branch_name} · Seat {Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")} · {formatRange(b.starts_at, b.ends_at, b.branch_timezone)}</div>
                       </div>
                       <div className="hidden text-right sm:block">
@@ -124,9 +118,9 @@ export function OverviewPage() {
               <SectionTitle title="Quick actions" />
               <div className="stagger-in grid grid-cols-2 gap-3">
                 {quick.map((q) => (
-                  <Link key={q.to + q.label} to={q.to} className="lift group flex flex-col items-start gap-3 rounded-3xl border bg-card p-4 shadow-tier1">
-                    <span className="rounded-2xl bg-primary/10 p-2.5 text-primary transition-all duration-300 group-hover:scale-110 group-hover:bg-primary group-hover:text-white"><q.icon className="h-5 w-5" /></span>
-                    <span className="text-sm font-semibold">{q.label}</span>
+                  <Link key={q.to + q.label} to={q.to} className="lift group flex flex-col items-start gap-3 rounded-3xl border border-black/[0.05] bg-card p-4 shadow-tier1">
+                    <span className="rounded-xl bg-muted p-2.5 text-foreground transition-colors duration-300 group-hover:bg-primary group-hover:text-white"><q.icon className="h-5 w-5" /></span>
+                    <span className="text-sm font-medium">{q.label}</span>
                   </Link>
                 ))}
               </div>
@@ -145,9 +139,9 @@ export function OverviewPage() {
             </Card>
           </section>
           {show("upcoming_events") ? (
-            <Link to="/admin/events" className="lift flex items-center gap-4 rounded-3xl border bg-card p-5 shadow-tier1">
-              <span className="rounded-2xl bg-violet-100 p-3 text-violet-700"><Ticket className="h-5 w-5" /></span>
-              <span className="flex-1"><span className="block text-2xl font-bold tabular-nums"><CountUp value={data?.upcoming_events ?? 0} /></span><span className="text-sm text-muted-foreground">Upcoming events</span></span>
+            <Link to="/admin/events" className="lift flex items-center gap-4 rounded-3xl border border-black/[0.05] bg-card p-5 shadow-tier1">
+              <span className="rounded-xl bg-muted p-3 text-foreground"><Ticket className="h-5 w-5" /></span>
+              <span className="flex-1"><span className="num-display block text-3xl"><CountUp value={data?.upcoming_events ?? 0} /></span><span className="text-sm text-muted-foreground">Upcoming events</span></span>
               <CalendarDays className="h-5 w-5 text-muted-foreground" />
             </Link>
           ) : null}

@@ -28,7 +28,7 @@ function SiteFooter() {
   const status = useAuth((s) => s.status);
   return (
     <footer className="border-t bg-muted/30 pb-24 lg:pb-0">
-      <div className="container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="container grid grid-cols-1 gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3 lg:col-span-2">
           <BrandMark />
           <p className="max-w-sm text-sm text-muted-foreground">

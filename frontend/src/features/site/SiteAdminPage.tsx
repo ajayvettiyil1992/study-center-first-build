@@ -40,6 +40,7 @@ interface SiteSettingsDTO {
   hero_title: string;
   hero_subtitle: string;
   logo_url: string | null;
+  signin_photo_url: string | null;
   primary_color: string;
   support_email: string;
   support_phone: string;
@@ -83,6 +84,7 @@ function BrandingTab({ orgId }: { orgId: string }) {
   const q = useQuery({ queryKey: ["site-settings", orgId], queryFn: () => api.get<SiteSettingsDTO>(`/organizations/${orgId}/site-settings/`) });
   const [v, setV] = React.useState<SiteSettingsDTO | null>(null);
   const [logo, setLogo] = React.useState<File | null>(null);
+  const [photo, setPhoto] = React.useState<File | null>(null);
   const [err, setErr] = React.useState<string>();
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => { if (q.data) setV(q.data); }, [q.data]);
@@ -97,8 +99,10 @@ function BrandingTab({ orgId }: { orgId: string }) {
       const fields = { display_name: v.display_name, tagline: v.tagline, hero_title: v.hero_title, hero_subtitle: v.hero_subtitle, primary_color: v.primary_color, support_email: v.support_email, support_phone: v.support_phone, list_on_platform: String(v.list_on_platform), ...extra };
       Object.entries(fields).forEach(([k, val]) => form.append(k, String(val)));
       if (logo) form.append("logo", logo);
+      if (photo) form.append("signin_photo", photo);
       await sendForm(`PATCH`, `/organizations/${orgId}/site-settings/`, form);
       setLogo(null);
+      setPhoto(null);
       toast.success("Branding saved. Customers see it the next time they open the site.");
       qc.invalidateQueries({ queryKey: ["site-settings", orgId] });
     } catch (e) {
@@ -107,22 +111,28 @@ function BrandingTab({ orgId }: { orgId: string }) {
       setBusy(false);
     }
   };
-  const preview = hexToHslTriplet(v.primary_color) ? v.primary_color : "#1d4ed8";
+  const preview = hexToHslTriplet(v.primary_color) ? v.primary_color : "#2b36ff";
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
       <Card>
         <CardContent className="space-y-4 p-5">
           <FormError message={err} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Name shown to customers" hint="Leave empty to use the organization name"><Input value={v.display_name} onChange={set("display_name")} /></Field>
             <Field label="Tagline"><Input value={v.tagline} onChange={set("tagline")} /></Field>
-            <Field label="Home page headline" className="sm:col-span-2"><Input value={v.hero_title} onChange={set("hero_title")} placeholder="Find a quiet seat. Book it in seconds." /></Field>
+            <Field label="Home page headline" className="sm:col-span-2"><Input value={v.hero_title} onChange={set("hero_title")} placeholder="Choose your desk before you leave home" /></Field>
             <Field label="Home page text" className="sm:col-span-2"><Textarea value={v.hero_subtitle} onChange={set("hero_subtitle")} /></Field>
             <Field label="Brand colour"><div className="flex gap-2"><input type="color" value={preview} onChange={(e) => setV({ ...v, primary_color: e.target.value })} className="h-9 w-12 cursor-pointer rounded border" aria-label="Pick colour" /><Input value={v.primary_color} onChange={set("primary_color")} /></div></Field>
             <Field label="Logo" hint="PNG, JPG or SVG under 1 MB">
               <label className="flex h-9 cursor-pointer items-center gap-2 rounded-2xl border px-3 text-sm hover:bg-muted">
                 <Upload className="h-4 w-4" /> {logo ? logo.name : "Choose file…"}
                 <input type="file" accept="image/*" className="hidden" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} />
+              </label>
+            </Field>
+            <Field label="Sign-in photo" hint="A photo of your study hall, shown beside the sign-in form. JPG or PNG under 5 MB, landscape or tall.">
+              <label className="flex h-9 cursor-pointer items-center gap-2 rounded-2xl border px-3 text-sm hover:bg-muted">
+                <Upload className="h-4 w-4" /> <span className="truncate">{photo ? photo.name : v.signin_photo_url ? "Replace photo…" : "Choose file…"}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
               </label>
             </Field>
             <Field label="Support email"><Input type="email" value={v.support_email} onChange={set("support_email")} /></Field>
@@ -132,6 +142,7 @@ function BrandingTab({ orgId }: { orgId: string }) {
           <div className="flex gap-2">
             <Button onClick={() => save()} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : null} Save branding</Button>
             {v.logo_url ? <Button variant="ghost" onClick={() => save({ remove_logo: true })} disabled={busy}>Remove logo</Button> : null}
+            {v.signin_photo_url ? <Button variant="ghost" onClick={() => save({ remove_signin_photo: true })} disabled={busy}>Remove sign-in photo</Button> : null}
           </div>
         </CardContent>
       </Card>
@@ -141,7 +152,7 @@ function BrandingTab({ orgId }: { orgId: string }) {
           <span className="font-semibold">{v.display_name || "Your organization"}</span>
         </div>
         <div className="space-y-2 p-4">
-          <div className="text-lg font-semibold leading-tight">{v.hero_title || "Find a quiet seat. Book it in seconds."}</div>
+          <div className="text-lg font-semibold leading-tight">{v.hero_title || "Choose your desk before you leave home"}</div>
           <p className="text-sm text-muted-foreground">{v.hero_subtitle || "Choose your seat on the floor plan and reserve it."}</p>
           <span className="inline-block rounded-md px-3 py-1.5 text-sm font-medium text-white" style={{ background: preview }}>See our centers</span>
         </div>
@@ -259,7 +270,7 @@ function PaymentsTab({ orgId }: { orgId: string }) {
   };
   if (!d) return <Skeleton className="h-80" />;
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-4 w-4" /> Razorpay account</CardTitle>
@@ -336,12 +347,12 @@ function DefaultsTab({ orgId }: { orgId: string }) {
     <Card className="max-w-3xl">
       <CardHeader><CardTitle className="text-base">Organization defaults</CardTitle><CardDescription>New branches, prices, plans and events start with these. Each branch can override the booking rules in Settings.</CardDescription></CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Default timezone" hint="IANA name, e.g. Asia/Kolkata"><Input value={tz} onChange={(e) => setTz(e.target.value)} /></Field>
           <Field label="Default currency"><Input value={cur} maxLength={3} onChange={(e) => setCur(e.target.value.toUpperCase())} /></Field>
         </div>
         <h3 className="pt-2 text-sm font-semibold">Booking rules for all branches</h3>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {POLICY_FIELDS.map((f) => (
             <Field key={f.key} label={`${f.label} (${f.unit})`}><Input type="number" min={0} value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: Math.max(0, Math.round(Number(e.target.value))) })} /></Field>
           ))}

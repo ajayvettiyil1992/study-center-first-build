@@ -61,7 +61,7 @@ export function SettingsPage() {
             <Select className="max-w-xs" value={branchId} onChange={(e) => setBranchId(e.target.value)} aria-label="Branch">{editable.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>
             <FormError message={err} />
             {q.isLoading ? <Skeleton className="h-60" /> : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {FIELDS.map((f) => (
                   <Field key={f.key} label={`${f.label} (${f.unit})`} hint={`${f.hint}. Default ${q.data?.defaults[f.key] ?? "—"}.`}>
                     <Input type="number" min={0} value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: Math.max(0, Math.round(Number(e.target.value))) })} />

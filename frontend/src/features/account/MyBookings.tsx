@@ -141,8 +141,8 @@ export function BookingDetailPage() {
       <AccountBackLink />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Booking detail</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-headline">{b.reference}</h1>
+          <p className="paper-label">Booking detail</p>
+          <h1 className="mt-1 font-mono text-3xl font-medium tracking-[-0.02em]">{b.reference}</h1>
           <p className="text-sm text-muted-foreground">{b.branch_name} · booked {formatDateTime(b.created_at, tz)}</p>
           {b.parent_reference ? <p className="text-sm text-muted-foreground">{titleCase(b.relation)} of <Link className="text-primary hover:underline" to={`/account/bookings/${b.parent}`}>{b.parent_reference}</Link></p> : null}
         </div>
@@ -160,7 +160,7 @@ export function BookingDetailPage() {
         </Card>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_300px]">
         <Card>
           <CardHeader><CardTitle className="text-lg">Seats and times</CardTitle><CardDescription>Times in {tz}</CardDescription></CardHeader>
           <CardContent className="space-y-2">
@@ -178,7 +178,7 @@ export function BookingDetailPage() {
               <div className="flex justify-between"><span>Subtotal</span><span>{formatMoney(b.subtotal, b.currency)}</span></div>
               {Number(b.discount_total) ? <div className="flex justify-between text-emerald-700"><span>Discount {b.promo ? `(${b.promo})` : ""}</span><span>− {formatMoney(b.discount_total, b.currency)}</span></div> : null}
               {Number(b.tax_total) ? <div className="flex justify-between"><span>Tax</span><span>{formatMoney(b.tax_total, b.currency)}</span></div> : null}
-              <div className="flex justify-between border-t pt-2 text-base font-bold"><span>Total</span><span>{formatMoney(b.total, b.currency)}</span></div>
+              <div className="flex justify-between border-t pt-2 text-base font-semibold"><span>Total</span><span>{formatMoney(b.total, b.currency)}</span></div>
             </div>
           </CardContent>
         </Card>
@@ -187,8 +187,8 @@ export function BookingDetailPage() {
             <Card className="bg-primary/5">
               <CardHeader className="items-center pb-2 text-center"><CardTitle className="text-lg">Entry pass</CardTitle><CardDescription>Show this QR code at reception.</CardDescription></CardHeader>
               <CardContent className="flex flex-col items-center gap-2">
-                {pass ? <div className="relative overflow-hidden rounded-3xl bg-white p-3 shadow-tier1"><PassQR token={pass.token} label={`Check-in pass for booking ${b.reference}`} /><span aria-hidden="true" className="absolute inset-x-3 h-0.5 animate-scan rounded-full bg-primary shadow-[0_0_14px_2px_hsl(var(--primary)/0.6)]" /></div> : <Skeleton className="h-[220px] w-[220px]" />}
-                <p className="font-mono text-sm font-semibold tracking-widest">{b.reference}</p>
+                {pass ? <div className="relative overflow-hidden rounded-3xl bg-white p-3 shadow-tier1"><PassQR token={pass.token} label={`Check-in pass for booking ${b.reference}`} /></div> : <Skeleton className="h-[220px] w-[220px]" />}
+                <p className="font-mono text-sm font-medium">{b.reference}</p>
                 {pass?.problem ? <p className="text-center text-xs text-muted-foreground">{pass.problem}</p> : null}
               </CardContent>
             </Card>

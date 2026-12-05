@@ -15,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCheckout } from "@/features/checkout/useCheckout";
 import { AccountHeading } from "@/layouts/AccountLayout";
 import { api, ApiError, downloadFile } from "@/services/api";
-import { useAuth } from "@/stores/auth";
 import type { Paginated } from "@/types/api";
 import type { AppNotification, Booking, EventRegistration, Membership, Pass, Payment } from "@/types/domain";
 import { cn } from "@/utils/cn";
@@ -40,11 +39,6 @@ function useAct() {
   return { busy, run };
 }
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
-
 function daysLeft(iso: string) {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
 }
@@ -59,7 +53,7 @@ function Ring({ value, label }: { value: number; label: string }) {
     <svg viewBox="0 0 44 44" className="h-12 w-12 -rotate-90" role="img" aria-label={label}>
       <circle cx="22" cy="22" r={r} fill="none" className="stroke-muted" strokeWidth="5" />
       <circle cx="22" cy="22" r={r} fill="none" className="stroke-primary transition-[stroke-dashoffset] duration-1000 ease-out" strokeWidth="5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={on ? c * (1 - Math.min(100, Math.max(0, value)) / 100) : c} />
-      <text x="22" y="22" transform="rotate(90 22 22)" textAnchor="middle" dominantBaseline="central" className="fill-foreground text-[10px] font-bold">{Math.round(value)}%</text>
+      <text x="22" y="22" transform="rotate(90 22 22)" textAnchor="middle" dominantBaseline="central" className="fill-foreground text-[10px] font-semibold">{Math.round(value)}%</text>
     </svg>
   );
 }
@@ -75,7 +69,7 @@ function PassDialog({ pass, onClose }: { pass: Pass | null; onClose: () => void 
               <DialogDescription>{pass.branch.name} · {pass.seat}</DialogDescription>
             </DialogHeader>
             <div className="flex justify-center"><PassQR token={pass.token} size={260} /></div>
-            <p className="font-mono text-sm font-semibold tracking-widest">{pass.reference}</p>
+            <p className="font-mono text-sm font-medium">{pass.reference}</p>
             {pass.problem ? <p className="text-xs text-amber-700">{pass.problem}</p> : <p className="text-xs text-muted-foreground">Show this code at the reception scanner.</p>}
           </>
         ) : null}
@@ -86,7 +80,6 @@ function PassDialog({ pass, onClose }: { pass: Pass | null; onClose: () => void 
 
 // ── dashboard ────────────────────────────────────────────────────────────
 export function AccountDashboardPage() {
-  const user = useAuth((s) => s.user);
   const passes = useQuery({ queryKey: ["my-passes"], queryFn: () => api.get<Pass[]>("/attendance/my-passes/") });
   const bookings = useQuery({ queryKey: ["my-bookings", "upcoming"], queryFn: () => api.get<Paginated<Booking>>("/my/bookings/", { when: "upcoming", page_size: 5, ordering: "starts_at" }) });
   const memberships = useQuery({ queryKey: ["my-memberships"], queryFn: () => api.get<Paginated<Membership>>("/my/memberships/", { page_size: 50 }) });
@@ -107,8 +100,8 @@ export function AccountDashboardPage() {
   return (
     <div className="space-y-8">
       <AccountHeading
-        title={`${greeting()}, ${user?.full_name.split(" ")[0] ?? ""}`}
-        description="Here is your study overview and your check-in passes."
+        title="Dashboard"
+        description="Your passes, bookings and memberships in one place"
         action={<Button size="lg" asChild><Link to="/centers"><PlusCircle /> Book a seat</Link></Button>}
       />
 
@@ -121,13 +114,13 @@ export function AccountDashboardPage() {
 
       {/* Today's pass */}
       {passes.isLoading ? <Skeleton className="h-56 rounded-3xl" /> : hero ? (
-        <Card className="grid gap-6 p-6 sm:p-8 md:grid-cols-[1fr_auto] md:items-center">
+        <Card className="grid grid-cols-1 gap-6 p-6 sm:p-8 md:grid-cols-[1fr_auto] md:items-center">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700"><span className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative h-1.5 w-1.5 rounded-full bg-current" /></span> Confirmed pass</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"><span className="flex h-1.5 w-1.5"><span className="h-1.5 w-1.5 rounded-full bg-current" /></span> Confirmed pass</span>
               <span className="text-sm text-muted-foreground">{hero.branch.name}</span>
             </div>
-            <h2 className="text-2xl font-bold tracking-headline">{hero.seat} · {hero.title}</h2>
+            <h2 className="text-2xl font-medium tracking-headline">{hero.seat} · {hero.title}</h2>
             <p className="text-lg font-semibold text-primary">{formatRange(hero.starts_at, hero.ends_at)}</p>
             <p className="inline-flex items-center gap-2 rounded-full bg-muted px-4 py-2 text-sm text-muted-foreground">
               <Clock className="h-4 w-4 text-primary" />
@@ -138,26 +131,25 @@ export function AccountDashboardPage() {
           <button onClick={() => setShown(hero)} className="lift flex items-center gap-5 rounded-3xl border bg-primary/5 p-5 text-left hover:bg-primary/10" aria-label="Show QR code for check-in">
             <span className="relative overflow-hidden rounded-3xl bg-white p-3 shadow-tier1">
               <PassQR token={hero.token} size={96} />
-              <span aria-hidden="true" className="absolute inset-x-2 h-0.5 animate-scan rounded-full bg-primary shadow-[0_0_14px_2px_hsl(var(--primary)/0.6)]" />
             </span>
             <span className="space-y-1">
-              <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Verification code</span>
-              <span className="block font-mono text-lg font-bold tracking-wider">{hero.reference}</span>
+              <span className="block text-xs text-muted-foreground">Verification code</span>
+              <span className="block font-mono text-lg font-medium">{hero.reference}</span>
               <span className="block text-sm text-muted-foreground">Tap to enlarge</span>
             </span>
           </button>
         </Card>
       ) : (
         <Card className="flex flex-col items-center gap-3 p-10 text-center">
-          <span className="animate-float rounded-full bg-primary/10 p-4 text-primary"><QrCode className="h-7 w-7" /></span>
-          <h2 className="text-lg font-bold">No active pass right now</h2>
+          <span className="rounded-full bg-muted p-4 text-muted-foreground"><QrCode className="h-7 w-7" /></span>
+          <h2 className="text-lg font-medium">No active pass right now</h2>
           <p className="max-w-md text-sm text-muted-foreground">Book a seat, buy a membership or register for an event and your QR check-in pass shows up here.</p>
           <Button asChild><Link to="/centers">Browse study centers</Link></Button>
         </Card>
       )}
 
       {/* Stats */}
-      <div className="stagger-in grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger-in grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Upcoming" icon={CalendarCheck} loading={bookings.isLoading} value={<><CountUp value={bookings.data?.count ?? 0} /> active</>}
           sub={upcoming[0] ? `Next: ${formatDateTime(upcoming[0].starts_at, upcoming[0].branch_timezone)}` : "Nothing booked yet"} to="/account/bookings" />
         <StatCard label="Membership" icon={UserSquare2} loading={memberships.isLoading} to="/account/memberships"
@@ -186,11 +178,11 @@ export function AccountDashboardPage() {
         {!events.length ? (
           <Card className="p-6 text-sm text-muted-foreground">You have no upcoming events. <Link to="/events" className="font-semibold text-primary hover:underline">See what's on</Link></Card>
         ) : (
-          <div data-reveal-stagger className="grid gap-4 md:grid-cols-2">
+          <div data-reveal-stagger className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {events.map((r) => (
               <Card key={r.id} className="lift flex flex-col p-6">
                 <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground"><span className="rounded-full bg-primary/10 px-3 py-1 font-medium text-primary">{r.branch_name}</span><span>Room {r.room_label}</span></div>
-                <Link to={`/events/${r.event}`} className="mt-4 text-lg font-bold leading-snug tracking-headline hover:text-primary">{r.event_title}</Link>
+                <Link to={`/events/${r.event}`} className="mt-4 text-lg font-medium leading-snug tracking-headline hover:text-primary">{r.event_title}</Link>
                 <div className="mt-auto flex items-center justify-between border-t pt-4 text-sm">
                   <span className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-primary" />{formatDateTime(r.event_starts_at)}</span>
                   <span className="rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-700">{r.seat_number ? `Seat ${r.seat_number}` : "Registered"}</span>
@@ -204,7 +196,7 @@ export function AccountDashboardPage() {
       {passes.data && passes.data.length > 1 ? (
         <section>
           <SectionTitle title="All check-in passes" />
-          <div data-reveal-stagger className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div data-reveal-stagger className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {passes.data.map((p) => (
               <button key={`${p.kind}-${p.id}`} onClick={() => setShown(p)} className="lift flex items-center gap-4 rounded-3xl border bg-card p-4 text-left shadow-tier1">
                 <span className="rounded-2xl bg-primary/10 p-3 text-primary"><QrCode className="h-5 w-5" /></span>
@@ -265,14 +257,14 @@ function MembershipCard({ m }: { m: Membership }) {
   const hoursPct = m.usage?.hours_quota ? Math.min(100, (100 * m.usage.hours_used) / m.usage.hours_quota) : null;
   return (
     <Card className="overflow-hidden">
-      <div className="grid gap-6 p-6 sm:p-7 md:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-1 gap-6 p-6 sm:p-7 md:grid-cols-[1fr_auto]">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={m.status} />
             <span className="text-sm text-muted-foreground">{m.branch_name} · {m.reference}</span>
           </div>
           <div>
-            <h2 className="text-2xl font-bold tracking-headline">{plan.name}</h2>
+            <h2 className="text-2xl font-medium tracking-headline">{plan.name}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{formatDate(m.starts_at)} – {formatDate(m.ends_at)}{m.status === "active" ? ` · ${daysLeft(m.ends_at)} days remaining` : ""}</p>
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
@@ -287,7 +279,7 @@ function MembershipCard({ m }: { m: Membership }) {
           ) : null}
         </div>
         <div className="flex flex-col items-start gap-2 md:items-end">
-          <span className="text-2xl font-bold tabular-nums">{formatMoney(m.total, m.currency)}</span>
+          <span className="text-2xl font-medium tabular-nums">{formatMoney(m.total, m.currency)}</span>
           {m.status === "pending_payment" && countdown && countdown !== "expired" ? <span className="text-sm text-amber-700">Held for {countdown}</span> : null}
         </div>
       </div>
@@ -316,7 +308,7 @@ function Meter({ label, value }: { label: string; value: number }) {
   return (
     <div>
       <div className="mb-1.5 flex justify-between text-xs font-medium text-muted-foreground"><span>{label}</span><span className="tabular-nums">{Math.round(value)}%</span></div>
-      <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full animate-grow rounded-full bg-gradient-to-r from-primary to-sky-500" style={{ width: `${value}%`, ["--grow-to" as string]: `${value}%` }} /></div>
+      <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full animate-grow rounded-full bg-primary" style={{ width: `${value}%`, ["--grow-to" as string]: `${value}%` }} /></div>
     </div>
   );
 }
@@ -377,7 +369,7 @@ export function MyPaymentsPage() {
   return (
     <div>
       <AccountHeading title="Payments & invoices" description="Receipts for everything you've paid for, with downloadable GST invoices." />
-      <div className="stagger-in mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="stagger-in mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard label="Total paid" icon={Wallet} value={<CountUp value={paid} format={(n) => formatMoney(n)} />} loading={q.isLoading} />
         <StatCard label="Refunded" icon={RefreshCw} value={<CountUp value={refunded} format={(n) => formatMoney(n)} />} loading={q.isLoading} />
         <StatCard label="Invoices" icon={Download} value={rows.filter((p) => p.invoice).length} loading={q.isLoading} />
@@ -389,7 +381,7 @@ export function MyPaymentsPage() {
           </div>
           <div className="stagger-in divide-y">
             {rows.map((p) => (
-              <div key={p.id} className="grid gap-2 px-5 py-4 text-sm md:grid-cols-[1fr_9rem_8rem_9rem] md:items-center md:gap-4">
+              <div key={p.id} className="grid grid-cols-1 gap-2 px-5 py-4 text-sm md:grid-cols-[1fr_9rem_8rem_9rem] md:items-center md:gap-4">
                 <div className="min-w-0">
                   <div className="truncate font-semibold">{p.description}</div>
                   <div className="text-muted-foreground">{formatDateTime(p.captured_at ?? p.created_at)} · {p.reference} · {titleCase(p.method)}</div>

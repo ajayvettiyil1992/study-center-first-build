@@ -47,7 +47,7 @@ function Tile({ label, value, sub }: { label: string; value: React.ReactNode; su
     <Card>
       <CardContent className="p-4">
         <div className="text-xs font-medium text-muted-foreground">{label}</div>
-        <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
+        <div className="mt-1 text-2xl font-medium tabular-nums">{value}</div>
         {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}
       </CardContent>
     </Card>
@@ -114,14 +114,14 @@ export function ReportsPage() {
       </div>
       {revenue.error ? <Card><EmptyState title="Reports are not available" description="You need report access for at least one branch." /></Card> : loading ? <Skeleton className="h-96" /> : (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Tile label="Net revenue" value={formatMoney(revenue.data?.totals.net)} sub={`${formatMoney(revenue.data?.totals.gross)} gross · ${formatMoney(revenue.data?.totals.refunds)} refunded`} />
             <Tile label="Occupancy" value={`${occupancy.data?.totals.occupancy_percent ?? 0}%`} sub={`${occupancy.data?.totals.seat_hours_used ?? 0} of ${occupancy.data?.totals.seat_hours_available ?? 0} seat-hours`} />
             <Tile label="Bookings" value={bookings.data?.totals.bookings ?? 0} sub={`${bookings.data?.totals.cancellation_rate_percent ?? 0}% cancelled · ${bookings.data?.totals.renewals ?? 0} renewals`} />
             <Tile label="Active memberships" value={memberships.data?.totals.active ?? 0} sub={`${memberships.data?.totals.new ?? 0} new · ${memberships.data?.totals.renewal_rate_percent ?? 0}% renewed`} />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <ChartCard title="Net revenue per day" onCsv={csv("revenue")} table={<SimpleTable rows={revenue.data?.rows ?? []} columns={[{ key: "date", label: "Date" }, { key: "gross", label: "Gross" }, { key: "refunds", label: "Refunds" }, { key: "net", label: "Net" }]} />}>
               <ResponsiveContainer>
                 <AreaChart data={revRows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -173,7 +173,7 @@ export function ReportsPage() {
             </ChartCard>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-sm">Most-booked seats</CardTitle></CardHeader>
               <CardContent><SimpleTable rows={occupancy.data?.popular_seats ?? []} columns={[{ key: "seat_number", label: "Seat" }, { key: "room", label: "Room" }, { key: "hours", label: "Hours" }]} /></CardContent>

@@ -27,13 +27,17 @@ def _error(exc: services.DomainError):
 
 def branding_payload(org, request=None) -> dict:
     site = SiteSettings.objects.filter(organization=org).first() or SiteSettings(organization=org)
-    logo = site.logo.url if site.logo else None
-    if logo and request is not None:
-        logo = request.build_absolute_uri(logo)
+    def url(f):
+        if not f:
+            return None
+        return request.build_absolute_uri(f.url) if request is not None else f.url
+
+    logo = url(site.logo)
     return {
         "name": site.name, "tagline": site.tagline, "hero_title": site.hero_title,
         "hero_subtitle": site.hero_subtitle, "logo_url": logo, "primary_color": site.primary_color,
         "support_email": site.support_email or org.email, "support_phone": site.support_phone or org.phone,
+        "signin_photo_url": url(site.signin_photo),
     }
 
 
@@ -49,8 +53,8 @@ class SiteView(APIView):
         if org is None:
             return Response({"mode": "platform", "dedicated": False, "organization": None,
                              "branding": {"name": settings.PLATFORM_NAME, "tagline": "", "hero_title": "",
-                                          "hero_subtitle": "", "logo_url": None, "primary_color": "#1d4ed8",
-                                          "support_email": "", "support_phone": ""},
+                                          "hero_subtitle": "", "logo_url": None, "primary_color": "#2b36ff",
+                                          "support_email": "", "support_phone": "", "signin_photo_url": None},
                              "platform_domain": settings.PLATFORM_DOMAIN})
         return Response({
             "mode": "organization", "dedicated": bool(settings.DEDICATED_ORGANIZATION),
@@ -175,19 +179,33 @@ class DomainDetailView(APIView):
 class SiteSettingsSerializer(serializers.ModelSerializer):
     logo_url = serializers.SerializerMethodField()
     remove_logo = serializers.BooleanField(write_only=True, required=False)
+    signin_photo_url = serializers.SerializerMethodField()
+    remove_signin_photo = serializers.BooleanField(write_only=True, required=False)
 
     class Meta:
         model = SiteSettings
         fields = ["display_name", "tagline", "hero_title", "hero_subtitle", "logo", "logo_url", "remove_logo",
-                  "primary_color", "support_email", "support_phone", "default_timezone", "default_currency",
+                  "signin_photo", "signin_photo_url", "remove_signin_photo", "primary_color", "support_email", "support_phone", "default_timezone", "default_currency",
                   "list_on_platform"]
-        extra_kwargs = {"logo": {"write_only": True, "required": False}}
+        extra_kwargs = {"logo": {"write_only": True, "required": False},
+                        "signin_photo": {"write_only": True, "required": False}}
 
     def get_logo_url(self, obj):
         request = self.context.get("request")
         if not obj.logo:
             return None
         return request.build_absolute_uri(obj.logo.url) if request else obj.logo.url
+
+    def get_signin_photo_url(self, obj):
+        request = self.context.get("request")
+        if not obj.signin_photo:
+            return None
+        return request.build_absolute_uri(obj.signin_photo.url) if request else obj.signin_photo.url
+
+    def validate_signin_photo(self, value):
+        if value and value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("The photo must be under 5 MB.")
+        return value
 
     def validate_logo(self, value):
         if value and value.size > 1024 * 1024:
@@ -229,9 +247,12 @@ class SiteSettingsView(APIView):
         if s.validated_data.pop("remove_logo", False) and site.logo:
             site.logo.delete(save=False)
             site.logo = None
+        if s.validated_data.pop("remove_signin_photo", False) and site.signin_photo:
+            site.signin_photo.delete(save=False)
+            site.signin_photo = None
         s.save()
         audit.record(request, "update_site_settings", org, {k: str(v) for k, v in s.validated_data.items()
-                                                             if k != "logo"})
+                                                             if k not in ("logo", "signin_photo")})
         return Response(SiteSettingsSerializer(site, context={"request": request}).data)
 
 

@@ -163,7 +163,7 @@ export function RoomBookingPage() {
       qc.invalidateQueries({ queryKey: ["availability", roomId] });
       if (b.status === "pending_payment") {
         const payment = await pay("booking", b.id);
-        if (payment?.status === "captured") toast.success("Payment received. Your seat is booked!");
+        if (payment?.status === "captured") toast.success("Payment received. Your seat is booked.");
         else if (payment?.status === "refunded") toast.error("The seat was taken before your payment completed. You have been refunded in full.");
         else toast.info("Your seats are held for a few minutes. Complete the payment from your booking.");
       } else {
@@ -200,19 +200,19 @@ export function RoomBookingPage() {
           <Link to={`/centers/${branchId}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> {branch.data.name}</Link>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-headline sm:text-4xl">{room.name}</h1>
+              <h1 className="text-3xl font-medium tracking-headline sm:text-4xl">{room.name}</h1>
               <p className="mt-1 text-sm text-muted-foreground">Room {room.number} · {room.seat_count} seats · times shown in {tz}</p>
             </div>
             <span className={cn("inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium",
               live === "live" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-border bg-muted text-muted-foreground")}>
-              <span className={cn("h-2 w-2 rounded-full", live === "live" ? "animate-pulse bg-emerald-500 motion-safe-pulse" : "bg-slate-400")} />
+              <span className={cn("h-2 w-2 rounded-full", live === "live" ? "animate-pulse bg-emerald-500 motion-safe-pulse" : "bg-muted-foreground")} />
               {live === "live" ? "Live availability" : live === "connecting" ? "Connecting…" : "Offline: refreshing manually"}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="container mt-6 grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_340px]">
+      <div className="container mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_340px]">
         {/* 1. When */}
         <Card className="h-fit">
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary"><CalendarClock className="h-4 w-4" /></span> When</CardTitle></CardHeader>
@@ -221,7 +221,7 @@ export function RoomBookingPage() {
               {UNITS.map((u) => (
                 <button key={u.value} type="button" role="radio" aria-checked={unit === u.value}
                   onClick={() => { setUnit(u.value); setQuantity(u.value === "hour" ? 2 : 1); }}
-                  className={cn("rounded-full px-3 py-2 text-xs font-semibold transition-all", unit === u.value ? "bg-card text-primary shadow-tier1" : "text-muted-foreground hover:text-foreground")}>
+                  className={cn("rounded-full px-3 py-2 text-xs font-medium transition-colors", unit === u.value ? "bg-card text-primary shadow-tier1" : "text-muted-foreground hover:text-foreground")}>
                   {u.label}
                 </button>
               ))}
@@ -346,7 +346,7 @@ export function RoomBookingPage() {
         <div className="container flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="truncate text-xs text-muted-foreground">{selectedSeats.length ? `${selectedSeats.length} seat${selectedSeats.length > 1 ? "s" : ""}: ${selectedSeats.map((s) => s!.seat_number).join(", ")}` : "No seat selected"}</div>
-            <div className="text-lg font-bold">{quote.data ? formatMoney(quote.data.total, quote.data.currency) : "—"}</div>
+            <div className="text-lg font-medium">{quote.data ? formatMoney(quote.data.total, quote.data.currency) : "—"}</div>
           </div>
           <Button size="lg" disabled={bookDisabled} onClick={confirm} data-testid="book-button-mobile">
             {booking ? <Loader2 className="animate-spin" /> : null} {status !== "authenticated" ? "Sign in" : "Book"}

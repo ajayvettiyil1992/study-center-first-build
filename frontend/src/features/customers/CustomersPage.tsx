@@ -62,15 +62,15 @@ function CustomerPanel({ customer, onEdit }: { customer: Customer; onEdit: () =>
       <div className="flex items-center gap-4">
         <Avatar name={customer.full_name} className="h-16 w-16 text-xl" />
         <div className="min-w-0">
-          <div className="truncate text-xl font-bold tracking-headline">{customer.full_name}</div>
+          <div className="truncate text-xl font-medium tracking-headline">{customer.full_name}</div>
           <div className="truncate text-muted-foreground">{customer.email}</div>
           {customer.phone ? <div className="text-muted-foreground">{customer.phone}</div> : null}
         </div>
       </div>
       <div className="grid grid-cols-3 gap-3 text-center">
-        <div className="rounded-3xl bg-primary/5 p-3"><div className="text-2xl font-bold text-primary tabular-nums">{customer.booking_count}</div><div className="text-xs text-muted-foreground">Bookings</div></div>
-        <div className="rounded-3xl bg-primary/5 p-3"><div className="text-2xl font-bold text-primary tabular-nums">{payments.data?.count ?? "–"}</div><div className="text-xs text-muted-foreground">Payments</div></div>
-        <div className="rounded-3xl bg-primary/5 p-3"><div className="truncate text-2xl font-bold text-primary tabular-nums">{formatMoney(spent).replace(/\.00$/, "")}</div><div className="text-xs text-muted-foreground">Spend</div></div>
+        <div className="rounded-3xl bg-primary/5 p-3"><div className="text-2xl font-medium text-primary tabular-nums">{customer.booking_count}</div><div className="text-xs text-muted-foreground">Bookings</div></div>
+        <div className="rounded-3xl bg-primary/5 p-3"><div className="text-2xl font-medium text-primary tabular-nums">{payments.data?.count ?? "–"}</div><div className="text-xs text-muted-foreground">Payments</div></div>
+        <div className="rounded-3xl bg-primary/5 p-3"><div className="truncate text-2xl font-medium text-primary tabular-nums">{formatMoney(spent).replace(/\.00$/, "")}</div><div className="text-xs text-muted-foreground">Spend</div></div>
       </div>
       <p className="text-xs text-muted-foreground">Customer since {formatDate(customer.date_joined)}</p>
       <Tabs value={tab} onChange={setTab} items={[{ value: "bookings", label: "Bookings" }, { value: "payments", label: "Payments" }]} />
@@ -79,7 +79,7 @@ function CustomerPanel({ customer, onEdit }: { customer: Customer; onEdit: () =>
           <div className="space-y-2">
             {bookings.data.results.map((b) => (
               <div key={b.id} className="rounded-3xl bg-muted/50 px-4 py-3">
-                <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 font-semibold">{b.reference} <StatusBadge status={b.status} /></span><span className="font-semibold">{formatMoney(b.total, b.currency)}</span></div>
+                <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-2 font-mono text-[13px]">{b.reference} <StatusBadge status={b.status} /></span><span className="font-semibold">{formatMoney(b.total, b.currency)}</span></div>
                 <div className="text-muted-foreground">{b.branch_name} · Seat {Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")}</div>
                 <div className="text-xs text-muted-foreground">{formatRange(b.starts_at, b.ends_at, b.branch_timezone)}</div>
               </div>

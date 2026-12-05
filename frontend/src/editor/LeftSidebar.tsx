@@ -42,7 +42,7 @@ export function LeftSidebar({ templatesPanel }: { templatesPanel?: React.ReactNo
         ) : (
           <div className="space-y-4">
             <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Draw</p>
+              <p className="mb-1.5 text-xs text-muted-foreground">Draw</p>
               <div className="grid grid-cols-2 gap-1.5">
                 {(["wall", "partition"] as const).map((t) => (
                   <button
@@ -59,7 +59,7 @@ export function LeftSidebar({ templatesPanel }: { templatesPanel?: React.ReactNo
             </div>
             {GROUPS.map((group) => (
               <div key={group}>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group}</p>
+                <p className="mb-1.5 text-xs text-muted-foreground">{group}</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {CATALOG.filter((c) => c.group === group).map((item) => (
                     <button

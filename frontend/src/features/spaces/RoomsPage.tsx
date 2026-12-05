@@ -67,7 +67,7 @@ function RoomForm({ initial, defaultFloor, onDone }: { initial?: Room; defaultFl
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <FormError message={formError} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Floor" error={e.floor?.message} className="sm:col-span-2">
           <Select {...form.register("floor")} disabled={!!initial}>
             <option value="">Select…</option>

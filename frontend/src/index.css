@@ -4,36 +4,47 @@
 
 @layer base {
   :root {
-    /* Stitch design system: tinted canvas #FAF8FF, white Tier-1 cards, slate-900 ink. */
-    --background: 250 100% 99%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 221 83% 45%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 230 60% 96%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 40% 94%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 88%;
-    --ring: 221 83% 45%;
-    --radius: 1rem;
-    --sidebar: 222 47% 11%;
-    --sidebar-foreground: 214 32% 85%;
+    /* Paper design system: warm paper canvas #E7E5E0, paper-white tiles #F8F7F4, near-black ink #141416
+       and one ultramarine accent #2B36FF (an organization's brand colour replaces --primary at run time). */
+    --background: 43 13% 89%;
+    --foreground: 240 5% 8%;
+    --card: 45 22% 96%;
+    --card-foreground: 240 5% 8%;
+    --popover: 45 22% 96%;
+    --popover-foreground: 240 5% 8%;
+    --primary: 237 100% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 45 10% 91%;
+    --secondary-foreground: 240 5% 8%;
+    --muted: 45 9% 92%; /* wells: ink at ~5% on paper */
+    /* Paper's caption grey (#8B887F) darkened a step so small text keeps 4.5:1 on the tiles */
+    --muted-foreground: 45 4% 41%;
+    --accent: 45 10% 90%;
+    --accent-foreground: 240 5% 8%;
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 40 9% 86%; /* hairlines: ink at ~8–12% */
+    --input: 40 8% 81%;
+    --ring: 237 100% 58%;
+    --radius: 1.25rem;
+    --sidebar: 240 8% 8%; /* the dark focus tile, #121215 */
+    --sidebar-foreground: 40 12% 95%;
 
     --seat-available: 142 76% 36%;
-    --seat-selected: 224 76% 48%;
+    --seat-selected: 237 100% 58%;
     --seat-held: 38 92% 50%;
     --seat-occupied: 0 72% 51%;
     --seat-reserved: 271 76% 53%;
     --seat-maintenance: 215 16% 55%;
+
+    /* Motion tokens: ease-out for feedback and entries, durations by frequency */
+    --dur-1: 120ms;
+    --dur-2: 180ms;
+    --dur-3: 240ms;
+    --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    --ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
+    --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+    --ease-in-out-cubic: cubic-bezier(0.645, 0.045, 0.355, 1);
   }
 }
 
@@ -46,7 +57,38 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "cv11", "ss01";
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Paper: the thin display numerals, the dot-and-word label, and the dark tile with an accent glow. */
+@layer components {
+  .num-display {
+    font-weight: 300;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+  .paper-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    letter-spacing: -0.1px;
+    color: hsl(var(--muted-foreground));
+  }
+  .paper-label::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: hsl(var(--primary));
+  }
+  .bg-paper-dark {
+    background:
+      radial-gradient(260px 220px at 85% 0%, hsl(var(--primary) / 0.55), transparent 70%),
+      hsl(var(--sidebar));
+    color: hsl(var(--sidebar-foreground));
   }
 }
 
@@ -117,7 +159,7 @@
   }
   .lift:hover {
     transform: translateY(-3px);
-    box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 14px 30px -8px rgba(15, 23, 42, 0.14);
+    box-shadow: inset 0 1px 0 #fff, 0 30px 46px -26px rgba(40, 34, 20, 0.42), 0 2px 4px rgba(40, 34, 20, 0.05);
   }
 
   /* Shimmering skeleton. */
@@ -128,13 +170,9 @@
   }
 
   /* Slowly moving brand gradient on text. */
+  /* Kept for existing markup: in the Paper style this is plain accent ink, no moving gradient. */
   .text-gradient-animate {
-    background-image: linear-gradient(90deg, hsl(var(--primary)), #7c3aed, #0ea5e9, hsl(var(--primary)));
-    background-size: 300% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: gradient-x 8s ease infinite;
+    color: hsl(var(--primary));
   }
 }
 
@@ -194,4 +232,76 @@
   .motion-safe-pulse {
     animation: none !important;
   }
+}
+
+/* Home page step drawings (features/public/StepArt.tsx). Animations exist only while the list is armed
+   (motion allowed, script running); they wait paused on their first frame and play once on [data-play].
+   Step i starts var(--d) later, so the drawings play in the order of the booking flow. */
+.art-pin { transform-box: fill-box; transform-origin: center bottom; }
+.art-ring, .art-desk, .art-stamp, .art-check { transform-box: fill-box; transform-origin: center; }
+.art-range { transform-box: fill-box; transform-origin: left center; }
+[data-armed] .art-pin { animation: art-drop 500ms var(--ease-out-quart) both; animation-delay: var(--d, 0ms); }
+[data-armed] .art-ring { animation: art-ring 700ms var(--ease-out-expo) both; animation-delay: calc(var(--d, 0ms) + 380ms); }
+[data-armed] .art-range { animation: art-grow 600ms var(--ease-in-out-cubic) both; animation-delay: var(--d, 0ms); }
+[data-armed] .art-desk { animation: art-pick var(--dur-3) var(--ease-out-quart) both; animation-delay: calc(var(--d, 0ms) + 650ms); }
+[data-armed] .art-invoice { animation: art-rise 500ms var(--ease-out-quart) both; animation-delay: var(--d, 0ms); }
+[data-armed] .art-stamp { animation: art-appear var(--dur-3) var(--ease-out-quart) both; animation-delay: calc(var(--d, 0ms) + 450ms); }
+[data-armed] .art-scan { animation: art-scan 900ms linear both; animation-delay: var(--d, 0ms); }
+[data-armed] .art-check { animation: art-appear var(--dur-3) var(--ease-out-quart) both; animation-delay: calc(var(--d, 0ms) + 900ms); }
+[data-armed]:not([data-play]) :is(.art-pin, .art-ring, .art-range, .art-desk, .art-invoice, .art-stamp, .art-scan, .art-check) {
+  animation-play-state: paused;
+}
+@keyframes art-drop { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+@keyframes art-ring { from { opacity: 0.9; transform: scale(0.3); } to { opacity: 0.35; transform: none; } }
+@keyframes art-grow { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes art-pick {
+  from { fill: hsl(var(--card)); stroke: hsl(var(--foreground) / 0.55); transform: scale(0.94); }
+  to { fill: hsl(var(--primary)); stroke: hsl(var(--primary)); transform: none; }
+}
+@keyframes art-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes art-appear { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes art-scan {
+  0% { opacity: 0.85; transform: translateY(0); }
+  92% { opacity: 0.85; }
+  100% { opacity: 0; transform: translateY(46px); }
+}
+
+
+/* Hairline figures on the paper: the plate takes the page's ground, the bright stroke the brand colour. */
+.hairline-paper {
+  --hairline-plate: hsl(var(--background));
+  --hairline-hi: hsl(var(--primary));
+  --hairline-edge: hsl(var(--foreground) / 0.42);
+  --hairline-mid: hsl(var(--foreground) / 0.26);
+  --hairline-lo: hsl(var(--foreground) / 0.12);
+}
+
+/* Hairline figures on a card: solids take the card's face against the paper, edges in ink, the pick in the
+   brand colour, and a slightly heavier line so the hall reads at hero size. */
+.hairline-card {
+  --hairline-plate: hsl(var(--card));
+  --hairline-hi: hsl(var(--primary));
+  --hairline-edge: hsl(var(--foreground) / 0.62);
+  --hairline-mid: hsl(var(--foreground) / 0.34);
+  --hairline-lo: hsl(var(--foreground) / 0.16);
+  --hairline-stroke: 1.15;
+}
+/* The picked desk (and its chair or book) also fills with a tint of the brand colour, not just its edge.
+   Host styling only: the figure itself still sets no colour. */
+.hairline-card svg :is(path, polygon) {
+  transition: stroke 260ms cubic-bezier(0.5, 0, 0.1, 1), fill 260ms cubic-bezier(0.5, 0, 0.1, 1);
+}
+.hairline-card svg :is(path, polygon).hi {
+  fill: color-mix(in srgb, hsl(var(--primary)) 24%, hsl(var(--card)));
+}
+
+/* A Hairline figure used as a background: the same drawing, at a whisper */
+.hairline-faint {
+  --hairline-plate: hsl(var(--background));
+  --hairline-hi: hsl(var(--primary) / 0.55);
+  --hairline-edge: hsl(var(--foreground) / 0.12);
+  --hairline-mid: hsl(var(--foreground) / 0.075);
+  --hairline-lo: hsl(var(--foreground) / 0.045);
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent);
+  mask-image: radial-gradient(closest-side, #000 62%, transparent);
 }

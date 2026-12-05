@@ -99,20 +99,20 @@ function BookingDetail({ id, onClose }: { id: string; onClose: () => void }) {
       <div className="flex items-center gap-4 rounded-3xl border bg-muted/40 p-4">
         <Avatar name={b.customer.full_name} className="h-14 w-14 text-lg" />
         <div className="min-w-0">
-          <div className="truncate text-lg font-bold">{b.customer.full_name}</div>
+          <div className="truncate text-lg font-medium">{b.customer.full_name}</div>
           <div className="truncate text-muted-foreground">{[b.customer.phone, b.customer.email].filter(Boolean).join(" · ")}</div>
           <div className="mt-1 flex flex-wrap gap-1.5"><StatusBadge status={b.payment_status} /><span className="text-xs text-muted-foreground">{b.branch_name}</span></div>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-3xl border p-4">
           <div className="text-muted-foreground">Assigned space</div>
-          <div className="mt-1 font-bold">Seat {Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")}</div>
+          <div className="mt-1 font-semibold">Seat {Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")}</div>
           <div className="text-muted-foreground">{Array.from(new Set(b.items.map((i) => `${i.room_name ?? ""} (${i.room_number})`))).join(", ")}</div>
         </div>
         <div className="rounded-3xl border p-4">
           <div className="text-muted-foreground">Pricing & total</div>
-          <div className="mt-1 text-lg font-bold">{formatMoney(b.total, b.currency)}</div>
+          <div className="mt-1 text-lg font-medium">{formatMoney(b.total, b.currency)}</div>
           <div className={b.payment_status === "paid" ? "text-emerald-700" : "text-muted-foreground"}>{titleCase(b.payment_status)}{b.promo ? ` · promo ${b.promo}` : ""}</div>
         </div>
       </div>
@@ -128,13 +128,13 @@ function BookingDetail({ id, onClose }: { id: string; onClose: () => void }) {
       ) : null}
       {payments.data?.results.length ? (
         <div>
-          <h3 className="mb-2 font-bold">Payments</h3>
+          <h3 className="mb-2 font-semibold">Payments</h3>
           <div className="space-y-2">{payments.data.results.map((p) => <div key={p.id} className="flex items-center justify-between rounded-2xl bg-muted/50 px-4 py-2.5"><span>{p.reference} · {titleCase(p.method)} · {formatDateTime(p.captured_at ?? p.created_at, tz)}</span><StatusBadge status={p.status} /></div>)}</div>
         </div>
       ) : null}
       {b.history?.length ? (
         <div>
-          <h3 className="mb-3 font-bold">Activity timeline</h3>
+          <h3 className="mb-3 font-semibold">Activity timeline</h3>
           <ol className="relative ml-2 space-y-4 border-l pl-5">
             {[...b.history].reverse().map((h, n) => (
               <li key={n} className="relative">
@@ -233,7 +233,7 @@ function NewBookingDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
             {created.status === "pending_payment" ? <OfflinePaymentInline booking={created} onDone={close} /> : <Button onClick={close}>Done</Button>}
           </div>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
             <div className="space-y-3">
               <Field label="Customer"><CustomerPicker value={customer} onChange={setCustomer} /></Field>
               <Field label="Branch"><Select value={branchId} onChange={(e) => { setBranchId(e.target.value); setRoomId(""); }}><option value="">Select…</option>{branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
@@ -304,7 +304,7 @@ export function BookingsPage() {
         ordering={t.ordering} onOrderingChange={t.setOrdering}
         empty={{ title: "No bookings", description: "Bookings made online or at the desk appear here." }}
         columns={[
-          { key: "ref", header: "Reference", cell: (b) => <button className="font-medium text-primary hover:underline" onClick={() => setViewing(b.id)}>{b.reference}</button> },
+          { key: "ref", header: "Reference", cell: (b) => <button className="font-mono text-[13px] text-primary hover:underline" onClick={() => setViewing(b.id)}>{b.reference}</button> },
           { key: "customer", header: "Customer", cell: (b) => <div className="flex items-center gap-3"><Avatar name={b.customer.full_name} className="h-9 w-9 text-xs" /><div className="min-w-0"><div className="truncate font-semibold">{b.customer.full_name}</div><div className="truncate text-xs text-muted-foreground">{b.customer.phone || b.customer.email}</div></div></div> },
           { key: "when", header: "When", sortKey: "starts_at", cell: (b) => <span className="whitespace-nowrap">{formatRange(b.starts_at, b.ends_at, b.branch_timezone)}</span> },
           { key: "seats", header: "Room & seats", cell: (b) => <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{b.items[0]?.room_number ? `${b.items[0].room_number} · ` : ""}{Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")}</span> },

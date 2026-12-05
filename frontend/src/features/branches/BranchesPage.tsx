@@ -79,7 +79,7 @@ function BranchForm({ initial, onDone }: { initial?: Branch; onDone: () => void 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <FormError message={formError} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Organization" error={e.organization?.message}>
           <Select {...form.register("organization")} disabled={!!initial}>
             <option value="">Select…</option>

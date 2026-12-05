@@ -8,7 +8,7 @@ import { cn } from "@/utils/cn";
 
 export function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary", className)}>
+    <span className={cn("paper-label", className)}>
       {children}
     </span>
   );
@@ -16,10 +16,10 @@ export function Eyebrow({ children, className }: { children: React.ReactNode; cl
 
 export function SectionHeading({ eyebrow, title, text, action, className }: { eyebrow?: string; title: string; text?: string; action?: React.ReactNode; className?: string }) {
   return (
-    <div data-reveal className={cn("mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
+    <div className={cn("mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="max-w-2xl space-y-2">
-        {eyebrow ? <p className="text-sm font-semibold uppercase tracking-wider text-primary">{eyebrow}</p> : null}
-        <h2 className="text-balance text-3xl font-bold tracking-headline sm:text-4xl">{title}</h2>
+        {eyebrow ? <p className="paper-label">{eyebrow}</p> : null}
+        <h2 className="text-balance text-3xl font-medium tracking-[-0.035em] sm:text-[2.6rem] sm:leading-[1.1]">{title}</h2>
         {text ? <p className="text-muted-foreground">{text}</p> : null}
       </div>
       {action}
@@ -41,7 +41,7 @@ export function CoverArt({ name, className, children }: { name: string; classNam
       style={{ backgroundImage: `linear-gradient(${angle}deg, hsl(var(--primary)), hsl(var(--primary) / 0.55))` }}
     >
       <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(white_1px,transparent_1px)] [background-size:16px_16px]" />
-      <SeatPattern className="absolute -bottom-3 -right-3 h-28 w-40 text-white/25 transition-transform duration-700 ease-out group-hover:-translate-x-2 group-hover:-translate-y-1 group-hover:scale-110" />
+      <SeatPattern className="absolute -bottom-3 -right-3 h-28 w-40 text-white/25" />
       {children}
     </div>
   );
@@ -69,9 +69,9 @@ export function BranchCard({ b }: { b: PublicBranch }) {
   const place = [b.city, b.state].filter(Boolean).join(", ");
   return (
     <Link to={`/centers/${b.id}`} className="group block h-full min-w-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <article className="flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-tier1 transition-all duration-300 group-hover:-translate-y-1 group-hover:border-slate-300 group-hover:shadow-tier3">
+      <article className="flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-tier1 transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-tier2">
         <CoverArt name={b.name} className="h-36">
-          <span className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-xl bg-white/90 text-sm font-bold text-primary shadow-sm">{initials(b.name)}</span>
+          <span className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-xl bg-white/90 text-sm font-semibold text-primary shadow-sm">{initials(b.name)}</span>
           {place ? <span className="absolute bottom-3 left-4 inline-flex items-center gap-1 rounded-full bg-black/25 px-2.5 py-1 text-xs font-medium text-white backdrop-blur"><MapPin className="h-3 w-3" />{place}</span> : null}
         </CoverArt>
         <div className="flex flex-1 flex-col gap-3 p-5">
@@ -96,9 +96,9 @@ export function DateTile({ iso, className }: { iso: string; className?: string }
   const d = new Date(iso);
   return (
     <div className={cn("flex w-14 shrink-0 flex-col items-center overflow-hidden rounded-xl border bg-card text-center shadow-sm", className)}>
-      <span className="w-full bg-primary py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary-foreground">{d.toLocaleDateString(undefined, { month: "short" })}</span>
+      <span className="w-full bg-primary py-0.5 font-mono text-[10.5px] text-primary-foreground">{d.toLocaleDateString(undefined, { month: "short" })}</span>
       <span className="py-1 text-xl font-semibold leading-none">{d.getDate()}</span>
-      <span className="pb-1 text-[10px] uppercase text-muted-foreground">{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
+      <span className="pb-1 font-mono text-[10.5px] text-muted-foreground">{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
     </div>
   );
 }
@@ -107,12 +107,9 @@ export function DateTile({ iso, className }: { iso: string; className?: string }
 export function PageHero({ eyebrow, title, text, children }: { eyebrow: string; title: string; text?: string; children?: React.ReactNode }) {
   return (
     <section className="relative overflow-hidden border-b">
-      <div className="bg-hero-glow absolute inset-0 -z-10" />
-      <div className="bg-dots absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-      <div aria-hidden="true" className="pointer-events-none absolute -z-10 h-64 w-64 animate-blob rounded-full bg-primary/15 blur-3xl" style={{ top: "-10%", right: "10%" }} />
       <div className="stagger-in container space-y-4 py-12 sm:py-16">
         <Eyebrow>{eyebrow}</Eyebrow>
-        <h1 className="text-balance text-4xl font-extrabold tracking-display sm:text-5xl">{title}</h1>
+        <h1 className="text-balance text-4xl font-medium tracking-[-0.04em] sm:text-[3.25rem] sm:leading-[1.05]">{title}</h1>
         {text ? <p className="max-w-2xl text-lg text-muted-foreground">{text}</p> : null}
         {children}
       </div>

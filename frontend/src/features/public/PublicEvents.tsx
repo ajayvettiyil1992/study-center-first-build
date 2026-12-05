@@ -28,10 +28,10 @@ export function EventsPage() {
         <div className="w-full max-w-md"><SearchInput value={search} onChange={setSearch} placeholder="Search events…" /></div>
       </PageHero>
       <div className="container py-10">
-        {q.isLoading ? <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-56 rounded-2xl" />)}</div> : !q.data?.results.length ? (
+        {q.isLoading ? <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-56 rounded-2xl" />)}</div> : !q.data?.results.length ? (
           <div className="rounded-2xl border bg-card"><EmptyState title="No upcoming events" description="Check back soon." /></div>
         ) : (
-          <div data-reveal-stagger className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div data-reveal-stagger className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {q.data.results.map((e) => <EventCard key={e.id} e={e} />)}
           </div>
         )}
@@ -45,7 +45,7 @@ export function EventCard({ e }: { e: StudyEvent }) {
   const pct = e.capacity_effective ? Math.min(100, Math.round((e.registered / e.capacity_effective) * 100)) : 0;
   return (
     <Link to={`/events/${e.id}`} className="group block h-full min-w-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <article className="flex h-full flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-lg">
+      <article className="flex h-full flex-col gap-4 rounded-2xl border bg-card p-5 shadow-tier1 transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-tier2">
         <div className="flex items-start gap-4">
           <DateTile iso={e.starts_at} />
           <div className="min-w-0 space-y-1">
@@ -111,7 +111,7 @@ export function EventDetailPage() {
         const p = await pay("event_registration", r.id);
         if (p?.status === "captured") toast.success("You're registered!");
         else toast.info("Your place is held for a few minutes. Finish paying from My events.");
-      } else toast.success(`You're registered${r.seat_number ? ` · seat ${r.seat_number}` : ""}!`);
+      } else toast.success(`You're registered${r.seat_number ? ` · seat ${r.seat_number}` : ""}`);
       navigate("/account/events");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.summary : "Registration failed");
@@ -125,7 +125,7 @@ export function EventDetailPage() {
   return (
     <div className="container space-y-6 py-10">
       <Link to="/events" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> All events</Link>
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
           <div>
             {e.category_name ? <span className="rounded px-1.5 py-0.5 text-xs font-medium text-white" style={{ background: e.category_color ?? "#6366f1" }}>{e.category_name}</span> : null}
@@ -148,7 +148,7 @@ export function EventDetailPage() {
         </div>
         <Card className="h-fit">
           <CardContent className="space-y-3 p-5">
-            <div className="flex items-center justify-between"><span className="text-2xl font-bold">{Number(e.total_price) ? formatMoney(e.total_price, e.currency) : "Free"}</span><StatusBadge status={e.status} /></div>
+            <div className="flex items-center justify-between"><span className="text-2xl font-medium">{Number(e.total_price) ? formatMoney(e.total_price, e.currency) : "Free"}</span><StatusBadge status={e.status} /></div>
             <div className="flex items-center gap-1 text-sm text-muted-foreground"><Users className="h-4 w-4" />{e.registered} registered · {left} places left</div>
             {e.seat_selection === "auto" ? <Badge variant="secondary">Seat assigned automatically</Badge> : null}
             {active ? (

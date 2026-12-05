@@ -94,7 +94,7 @@ export function Preview3DPage() {
       ) : !doc ? (
         <Card><EmptyState title="Could not load this layout" /></Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1fr_260px]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_260px]">
           <div className="h-[65vh]">
             <LazyRoom3D doc={doc} roomHeight={heightM} categoryColors={categoryColors} selectedIds={picked ? new Set([picked]) : undefined} onSeatClick={(id) => setPicked((p) => (p === id ? null : id))} />
           </div>

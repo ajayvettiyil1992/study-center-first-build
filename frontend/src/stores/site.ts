@@ -11,6 +11,8 @@ export interface SiteBranding {
   hero_title: string;
   hero_subtitle: string;
   logo_url: string | null;
+  /** A photo of the study hall, shown beside the sign-in form. */
+  signin_photo_url?: string | null;
   primary_color: string;
   support_email: string;
   support_phone: string;
@@ -96,7 +98,7 @@ export function useBranding(): SiteBranding {
   return (
     useSite((s) => s.site?.branding) ?? {
       name: "Smart Study Center", tagline: "", hero_title: "", hero_subtitle: "", logo_url: null,
-      primary_color: "#1d4ed8", support_email: "", support_phone: "",
+      primary_color: "#2b36ff", support_email: "", support_phone: "",
     }
   );
 }

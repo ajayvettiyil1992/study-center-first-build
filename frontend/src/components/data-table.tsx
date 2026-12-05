@@ -137,7 +137,7 @@ export function DataTable<T extends { id: string }>({
 export function EmptyState({ title, description, action }: { title: string; description?: string; action?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
-      <div className="animate-float rounded-full bg-primary/10 p-4 text-primary">
+      <div className="rounded-full bg-muted p-4 text-muted-foreground">
         <Inbox className="h-6 w-6" />
       </div>
       <p className="text-base font-semibold">{title}</p>
