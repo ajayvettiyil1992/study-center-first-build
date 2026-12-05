@@ -10,7 +10,7 @@ import { cn } from "@/utils/cn";
 import { UserMenu } from "./AdminLayout";
 
 const LINKS = [
-  { to: "/centers", label: "Study Centers" },
+  { to: "/centers", label: "Venues" },
   { to: "/events", label: "Events" },
   { to: "/about", label: "About" },
 ];
@@ -32,7 +32,7 @@ function SiteFooter() {
         <div className="space-y-3 lg:col-span-2">
           <BrandMark />
           <p className="max-w-sm text-sm text-muted-foreground">
-            {b.tagline || (orgSite ? "Quiet, comfortable study spaces you can book online." : "Find a study center, pick your exact seat and book it in seconds.")}
+            {b.tagline || (orgSite ? "Seats, desks, parking and halls you can book online." : "Find a venue, pick your exact seat or spot and book it in seconds.")}
           </p>
           <div className="space-y-1 text-sm text-muted-foreground">
             {b.support_email ? <a href={`mailto:${b.support_email}`} className="flex items-center gap-2 hover:text-foreground"><Mail className="h-4 w-4" />{b.support_email}</a> : null}

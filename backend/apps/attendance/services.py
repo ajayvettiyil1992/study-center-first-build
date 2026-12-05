@@ -41,7 +41,7 @@ def make_token(kind: str, obj_id, user_id) -> str:
 def read_token(token: str) -> dict:
     token = (token or "").strip()
     if not token.startswith(PREFIX):
-        raise AttendanceError("This is not a study-center pass.")
+        raise AttendanceError("This is not a seat or spot pass.")
     try:
         return signing.loads(token[len(PREFIX):], salt=SALT)
     except signing.BadSignature as exc:

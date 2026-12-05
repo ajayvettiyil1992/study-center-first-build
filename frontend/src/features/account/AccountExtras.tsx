@@ -144,7 +144,7 @@ export function AccountDashboardPage() {
           <span className="rounded-full bg-muted p-4 text-muted-foreground"><QrCode className="h-7 w-7" /></span>
           <h2 className="text-lg font-medium">No active pass right now</h2>
           <p className="max-w-md text-sm text-muted-foreground">Book a seat, buy a membership or register for an event and your QR check-in pass shows up here.</p>
-          <Button asChild><Link to="/centers">Browse study centers</Link></Button>
+          <Button asChild><Link to="/centers">Browse venues</Link></Button>
         </Card>
       )}
 
@@ -159,14 +159,14 @@ export function AccountDashboardPage() {
         </StatCard>
         <StatCard label="Events" icon={Ticket} loading={regs.isLoading} to="/account/events"
           value={(regs.data?.results ?? []).filter((r) => r.status === "confirmed").length} sub="Registered events" />
-        <StatCard label="Total spent" icon={Wallet} loading={payments.isLoading} to="/account/payments" value={<CountUp value={spent} format={(n) => formatMoney(n)} />} sub="Paid online and at the desk" />
+        <StatCard label="Total spent" icon={Wallet} loading={payments.isLoading} to="/account/payments" value={<CountUp value={spent} format={(n) => formatMoney(n)} />} sub="Paid online and on arrival" />
       </div>
 
       {/* Upcoming bookings */}
       <section>
         <SectionTitle title="Upcoming bookings" action={<Link to="/account/bookings">View all</Link>} />
         {bookings.isLoading ? <Skeleton className="h-24 rounded-3xl" /> : !upcoming.length ? (
-          <Card><EmptyState title="No upcoming bookings" description="Pick a study center and reserve your exact seat." action={<Button asChild><Link to="/centers">Find a seat</Link></Button>} /></Card>
+          <Card><EmptyState title="No upcoming bookings" description="Pick a venue and reserve your exact spot." action={<Button asChild><Link to="/centers">Find a seat</Link></Button>} /></Card>
         ) : (
           <div className="stagger-in space-y-3">{upcoming.map((b) => <BookingRow key={b.id} b={b} />)}</div>
         )}
@@ -224,7 +224,7 @@ export function MyMembershipsPage() {
     <div>
       <AccountHeading title="Memberships" description="Your passes, usage and renewals." action={<Button variant="outline" asChild><Link to="/centers">Browse plans</Link></Button>} />
       {q.isLoading ? <Skeleton className="h-56 rounded-3xl" /> : !all.length ? (
-        <Card><EmptyState title="No memberships yet" description="Memberships are offered on each study center's page and save you money on regular study." action={<Button asChild><Link to="/centers">Browse study centers</Link></Button>} /></Card>
+        <Card><EmptyState title="No memberships yet" description="Memberships are offered on each venue's page and save you money on regular bookings." action={<Button asChild><Link to="/centers">Browse venues</Link></Button>} /></Card>
       ) : (
         <div className="space-y-8">
           {current.length ? <div className="stagger-in space-y-4">{current.map((m) => <MembershipCard key={m.id} m={m} />)}</div> : null}

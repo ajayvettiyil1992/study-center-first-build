@@ -46,7 +46,7 @@ function AuthShell({ title, description, aside, children, footer }: {
   const brand = useBranding();
   return (
     <div className="relative isolate overflow-hidden">
-    <HairlineBackdrop figure="stacks" className="-bottom-56 -left-40 w-[44rem]" />
+    <HairlineBackdrop figure="comb" className="-bottom-56 -left-40 w-[44rem]" />
     <div className="pointer-events-none relative mx-auto grid min-h-[calc(100svh-4rem-1px)] w-full max-w-7xl grid-cols-1 gap-12 px-5 py-10 sm:px-8 lg:grid-cols-12 lg:py-12 [&>aside]:pointer-events-auto">
       <section className="pointer-events-none flex items-center lg:col-span-5">
         <div className="pointer-events-auto w-full max-w-md">
@@ -115,8 +115,8 @@ export function LoginPage() {
   return (
     <AuthShell
       title={`Sign in to ${brand.name}`}
-      description="Use the email you book your desk with"
-      aside={{ title: "Quiet study spaces you can book online", body: "Sign in to see your passes, book a desk or renew a membership." }}
+      description="Use the email you book with"
+      aside={{ title: "Seats and spots you can book online", body: "Sign in to see your passes, book a spot or renew a membership." }}
       footer={
         <>
           New here?{" "}
@@ -176,8 +176,8 @@ export function RegisterPage() {
   return (
     <AuthShell
       title="Create your account"
-      description="Book desks, memberships and events"
-      aside={{ title: "Quiet study spaces you can book online", body: "Create an account to pick an exact desk, pay online and check in with a code." }}
+      description="Book seats, spots, memberships and events"
+      aside={{ title: "Seats and spots you can book online", body: "Create an account to pick an exact spot, pay online and check in with a code." }}
       footer={
         <>
           Already registered?{" "}

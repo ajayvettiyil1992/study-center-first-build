@@ -24,7 +24,7 @@ export function EventsPage() {
   const q = useQuery({ queryKey: ["public-events", search], queryFn: () => api.get<Paginated<StudyEvent>>("/public/events/", { search, page_size: 50 }, false) });
   return (
     <>
-      <PageHero eyebrow="Events" title="Learn, practise and study together" text="Workshops, mock exams and group study sessions. Register and pick your seat in a few clicks.">
+      <PageHero eyebrow="Events" title="Events with a seat that is yours" text="Workshops, screenings, classes and parties. Register and pick your seat in a few clicks.">
         <div className="w-full max-w-md"><SearchInput value={search} onChange={setSearch} placeholder="Search events…" /></div>
       </PageHero>
       <div className="container py-10">

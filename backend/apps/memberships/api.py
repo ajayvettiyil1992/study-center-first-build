@@ -267,7 +267,7 @@ class MyMembershipViewSet(MembershipActionsMixin, mixins.ListModelMixin, mixins.
     def cancel(self, request, pk=None):
         m = self.get_object()
         if m.status != Membership.Status.PENDING_PAYMENT:
-            return Response({"error": {"code": "conflict", "message": "Please contact the study center to cancel "
+            return Response({"error": {"code": "conflict", "message": "Please contact the venue to cancel "
                                                                       "an active membership."}}, status=409)
         return super().cancel(request, pk)
 

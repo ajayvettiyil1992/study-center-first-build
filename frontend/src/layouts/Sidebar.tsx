@@ -157,7 +157,7 @@ export function Sidebar({ rail = false, onToggleRail, onNavigate, closed, onTogg
     <nav className="flex h-full flex-col" aria-label="Admin">
       {/* Brand and scope */}
       <div className={cn("shrink-0 border-b border-white/[0.08] pb-4 pt-5", rail ? "px-3" : "px-5")}>
-        <Link to="/" className={cn("flex h-9 items-center rounded-lg text-white outline-none focus-visible:ring-2 focus-visible:ring-primary", rail && "justify-center")} aria-label={rail ? "Smart Study Center home" : undefined}>
+        <Link to="/" className={cn("flex h-9 items-center rounded-lg text-white outline-none focus-visible:ring-2 focus-visible:ring-primary", rail && "justify-center")} aria-label={rail ? "Home" : undefined}>
           {rail ? <BrandMark className="text-white" iconClassName="text-white" showName={false} /> : <BrandMark className="min-w-0 text-white" iconClassName="text-white" />}
         </Link>
         {rail ? null : (

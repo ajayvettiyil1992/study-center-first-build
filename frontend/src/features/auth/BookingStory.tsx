@@ -115,7 +115,7 @@ export function BookingStory({ className }: { className?: string }) {
           <g filter="url(#story-shadow)">
             <rect width="236" height="200" rx="18" fill="hsl(var(--card))" />
           </g>
-          <text x="20" y="30" fontSize="11" fill="hsl(var(--muted-foreground))">Desk</text>
+          <text x="20" y="30" fontSize="11" fill="hsl(var(--muted-foreground))">Spot</text>
           <text x="20" y="66" fontSize="38" fontWeight="500" letterSpacing="-1" fill="hsl(var(--foreground))">{PICK}</text>
           <text x="216" y="30" fontSize="11" textAnchor="end" fill="hsl(var(--muted-foreground))">Today</text>
           <text x="216" y="48" fontSize="12" textAnchor="end" className="font-mono" fill="hsl(var(--foreground))">14:00 – 18:00</text>

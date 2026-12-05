@@ -53,12 +53,12 @@ class SiteView(APIView):
         if org is None:
             return Response({"mode": "platform", "dedicated": False, "organization": None,
                              "branding": {"name": settings.PLATFORM_NAME, "tagline": "", "hero_title": "",
-                                          "hero_subtitle": "", "logo_url": None, "primary_color": "#2b36ff",
+                                          "hero_subtitle": "", "logo_url": None, "primary_color": "#11105b",
                                           "support_email": "", "support_phone": "", "signin_photo_url": None},
                              "platform_domain": settings.PLATFORM_DOMAIN})
         return Response({
             "mode": "organization", "dedicated": bool(settings.DEDICATED_ORGANIZATION),
-            "organization": {"id": str(org.id), "name": org.name, "slug": org.slug},
+            "organization": {"id": str(org.id), "name": org.name, "slug": org.slug, "business_type": org.business_type},
             "branding": branding_payload(org, request), "primary_url": services.primary_url(org),
             "platform_domain": settings.PLATFORM_DOMAIN,
         })

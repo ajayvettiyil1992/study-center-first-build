@@ -40,8 +40,8 @@ export function App() {
   if (status === "loading") {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" aria-label="Loading" /></div>;
   }
-  if (status === "unknown") return <SiteMessage title="Site not found" text="There is no study center at this address. Check the link, or ask the center for its correct address." />;
-  if (status === "unavailable") return <SiteMessage title="Site unavailable" text="This study center's site is temporarily unavailable. Please try again later." />;
+  if (status === "unknown") return <SiteMessage title="Site not found" text="There is no venue at this address. Check the link, or ask the venue for its correct address." />;
+  if (status === "unavailable") return <SiteMessage title="Site unavailable" text="This venue's site is temporarily unavailable. Please try again later." />;
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

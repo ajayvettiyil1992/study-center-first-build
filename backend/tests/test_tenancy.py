@@ -65,6 +65,14 @@ def test_every_organization_gets_a_subdomain_and_site(world):
     assert on(A).get("/api/v1/site/").status_code == 404
 
 
+def test_the_site_says_what_kind_of_business_the_organization_is(world):
+    org = world["org_a"]
+    assert on(A).get("/api/v1/site/").data["organization"]["business_type"] == "other"
+    org.business_type = "parking"
+    org.save()
+    assert on(A).get("/api/v1/site/").data["organization"]["business_type"] == "parking"
+
+
 def test_suspended_organization_site_is_unavailable(world):
     world["org_b"].status = "suspended"
     world["org_b"].save()

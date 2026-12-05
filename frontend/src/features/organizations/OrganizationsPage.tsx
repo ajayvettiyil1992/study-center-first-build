@@ -24,9 +24,11 @@ const schema = z.object({
   website: z.string().url().or(z.literal("")),
   tax_id: z.string().max(32),
   status: z.enum(["active", "suspended"]),
+  business_type: z.enum(["study_center", "parking", "event_venue", "other"]),
 });
 type Values = z.infer<typeof schema>;
-const FIELDS = ["name", "slug", "legal_name", "email", "phone", "website", "tax_id", "status"] as const;
+const BUSINESS_LABEL: Record<string, string> = { study_center: "Study center", parking: "Parking", event_venue: "Function hall / events", other: "Other" };
+const FIELDS = ["name", "slug", "legal_name", "email", "phone", "website", "tax_id", "status", "business_type"] as const;
 
 function OrganizationForm({ initial, onDone }: { initial?: Organization; onDone: () => void }) {
   const save = useSave<Organization>("organizations");
@@ -36,7 +38,7 @@ function OrganizationForm({ initial, onDone }: { initial?: Organization; onDone:
     defaultValues: {
       name: initial?.name ?? "", slug: initial?.slug ?? "", legal_name: initial?.legal_name ?? "",
       email: initial?.email ?? "", phone: initial?.phone ?? "", website: initial?.website ?? "",
-      tax_id: initial?.tax_id ?? "", status: initial?.status ?? "active",
+      tax_id: initial?.tax_id ?? "", status: initial?.status ?? "active", business_type: initial?.business_type ?? "other",
     },
   });
   const e = form.formState.errors;
@@ -61,6 +63,14 @@ function OrganizationForm({ initial, onDone }: { initial?: Organization; onDone:
         <Field label="Email" error={e.email?.message}><Input type="email" {...form.register("email")} /></Field>
         <Field label="Phone" error={e.phone?.message}><Input {...form.register("phone")} /></Field>
         <Field label="Website" error={e.website?.message}><Input placeholder="https://" {...form.register("website")} /></Field>
+        <Field label="Business type" error={e.business_type?.message} hint="Picks the illustrations and wording on the organization's site">
+          <Select {...form.register("business_type")}>
+            <option value="study_center">Study center</option>
+            <option value="parking">Parking</option>
+            <option value="event_venue">Function hall / events</option>
+            <option value="other">Other</option>
+          </Select>
+        </Field>
         <Field label="Status" error={e.status?.message}>
           <Select {...form.register("status")}>
             <option value="active">Active</option>
@@ -87,7 +97,7 @@ export function OrganizationsPage() {
     <>
       <PageHeader
         title="Organizations"
-        description="Businesses operating study centers on the platform."
+        description="Businesses operating venues on the platform."
         crumbs={[{ label: "Admin", to: "/admin" }, { label: "Organizations" }]}
         actions={user?.is_superuser ? <Button onClick={() => setEditing(null)}><Plus /> New organization</Button> : null}
       />
@@ -106,6 +116,7 @@ export function OrganizationsPage() {
         empty={{ title: "No organizations", description: "Organizations are provisioned by platform administrators." }}
         columns={[
           { key: "name", header: "Name", sortKey: "name", cell: (o) => <div><div className="font-medium">{o.name}</div><div className="text-xs text-muted-foreground">{o.slug}</div></div> },
+          { key: "business", header: "Business", cell: (o) => BUSINESS_LABEL[o.business_type] ?? "Other" },
           { key: "branches", header: "Branches", cell: (o) => o.branch_count },
           { key: "email", header: "Contact", cell: (o) => o.email || "—" },
           { key: "status", header: "Status", cell: (o) => <StatusBadge status={o.status} /> },

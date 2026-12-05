@@ -65,7 +65,7 @@ export function useCheckout() {
         name: checkout.name,
         description: checkout.description,
         prefill: checkout.prefill,
-        theme: { color: useSite.getState().site?.branding.primary_color ?? "#2b36ff" }, // the organization's brand colour
+        theme: { color: useSite.getState().site?.branding.primary_color ?? "#11105b" }, // the organization's brand colour
         handler: async (r: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           try {
             resolve(await verify(r.razorpay_order_id, r.razorpay_payment_id, r.razorpay_signature));

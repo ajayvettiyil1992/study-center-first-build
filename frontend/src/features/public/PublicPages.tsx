@@ -17,10 +17,11 @@ import { cn } from "@/utils/cn";
 import { titleCase } from "@/utils/format";
 import { BranchPlans } from "./BranchPlans";
 import { EventCard } from "./PublicEvents";
+import { useBusiness } from "./business";
+import { HeroCarousel } from "./HeroCarousel";
 import { HeroHall } from "./HeroHall";
 import { Hairline } from "@/components/hairline/Hairline";
 import { HairlineBackdrop } from "@/components/hairline/HairlineBackdrop";
-import hallFigure from "@/components/hairline/hall.js?raw";
 import { STEP_ART, usePlayOnce } from "./StepArt";
 import { BranchCard, CoverArt, initials, PageHero, SectionHeading } from "./site-ui";
 
@@ -41,19 +42,19 @@ function useUpcomingEvents(branch?: string, size = 6) {
 // ── home ─────────────────────────────────────────────────────────────────
 /** What can be booked. Each entry is a real part of the product. */
 const OFFER = [
-  { icon: Grid3x3, title: "The exact desk", text: "Standard desks, premium seats in quiet corners and private cubicles, each on the hall's floor plan." },
-  { icon: CalendarCheck, title: "An hour to a month", text: "Book a single hour, a day pass, a week or a month, or repeat the same desk every week." },
-  { icon: Users, title: "Memberships", text: "Flexible hours or a reserved desk of your own, with a pause when you travel." },
-  { icon: Ticket, title: "Study events", text: "Workshops, mock exams and group sessions, with a seat chosen when you register." },
+  { icon: Grid3x3, title: "The exact spot", text: "A desk, a parking bay, an office or a banquet table, each on the venue's own floor plan." },
+  { icon: CalendarCheck, title: "An hour to a month", text: "Book a single hour, a day pass, a week or a month, or repeat the same spot every week." },
+  { icon: Users, title: "Memberships", text: "Flexible hours or a reserved spot of your own, with a pause when you travel." },
+  { icon: Ticket, title: "Events", text: "Workshops, screenings and parties, with a seat chosen when you register." },
   { icon: Box, title: "A look before you go", text: "Walk around a room in 3D to see the light, the neighbours and the way to the door." },
-  { icon: QrCode, title: "Check-in by QR", text: "Your pass is in your account. Show it at reception and take your desk." },
+  { icon: QrCode, title: "Check-in by QR", text: "Your pass is in your account. Show it at the entrance and take your spot." },
 ];
 
 /** The booking flow, in order. */
 const STEPS = [
   { title: "Find a center", text: "Search by city or name and compare opening hours and facilities." },
-  { title: "Pick a time and a desk", text: "The floor plan shows which desks are free for the hours you want." },
-  { title: "Pay online or at the desk", text: "Every payment comes with an invoice in your account." },
+  { title: "Pick a time and a spot", text: "The floor plan shows which spots are free for the hours you want." },
+  { title: "Pay online or on arrival", text: "Every payment comes with an invoice in your account." },
   { title: "Show your pass", text: "Scan the QR code at reception and sit down." },
 ];
 
@@ -67,7 +68,7 @@ function HeroSearch() {
       role="search"
     >
       <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="City or center name" aria-label="Search study centers"
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="City or venue name" aria-label="Search venues"
         className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />
       <Button type="submit" className="h-10 rounded-xl px-5">Search</Button>
     </form>
@@ -82,21 +83,20 @@ export function HomePage() {
   const status = useAuth((s) => s.status);
   const list = branches.data?.results ?? [];
   const stepsRef = usePlayOnce<HTMLOListElement>();
+  const biz = useBusiness();
 
   return (
     <>
       {/* Hero: the floor plan is the page's one bold element */}
       <section className="relative isolate overflow-hidden border-b">
-        <HairlineBackdrop figure="stacks" className="-bottom-60 -left-40 w-[44rem]" />
+        <HairlineBackdrop figure="comb" className="-bottom-60 -left-40 w-[44rem]" />
         <div className="container pointer-events-none relative grid grid-cols-1 items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14 lg:py-20 [&>*]:pointer-events-auto">
           <div className="max-w-xl animate-fade-up">
             <h1 className="text-balance text-[2.75rem] font-medium leading-[1.02] tracking-[-0.045em] sm:text-6xl xl:text-[4.25rem]">
-              {brand.hero_title || "Choose your desk before you leave home"}
+              {brand.hero_title || biz.headline}
             </h1>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
-              {brand.hero_subtitle || (orgSite
-                ? "See which desks are free at our centers and reserve one by the hour, the day or the month."
-                : "Find a study center near you, see which desks are free and reserve one by the hour, the day or the month.")}
+              {brand.hero_subtitle || (orgSite ? biz.subtitle.org : biz.subtitle.platform)}
             </p>
             <div className="mt-8"><HeroSearch /></div>
             {status !== "authenticated" ? (
@@ -105,7 +105,7 @@ export function HomePage() {
               </p>
             ) : null}
           </div>
-          <div className="animate-fade-up [animation-delay:150ms]"><HeroHall /></div>
+          <div className="animate-fade-up [animation-delay:150ms]">{orgSite ? <HeroHall /> : <HeroCarousel />}</div>
         </div>
       </section>
 
@@ -135,7 +135,7 @@ export function HomePage() {
         <div className="container grid grid-cols-1 gap-10 py-20 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <h2 className="text-balance text-3xl font-medium tracking-[-0.035em] sm:text-[2.6rem] sm:leading-[1.1]">Seats, passes and events in one account</h2>
-            <p className="mt-4 max-w-sm text-muted-foreground">For students who want a reliable desk, and for centers that want a full room.</p>
+            <p className="mt-4 max-w-sm text-muted-foreground">For people who want a spot they can count on, and for venues that want every one of them used.</p>
           </div>
           <dl className="grid grid-cols-1 gap-x-10 sm:grid-cols-2 lg:col-span-8">
             {OFFER.map((f) => (
@@ -150,7 +150,7 @@ export function HomePage() {
 
       {/* Centers */}
       <section className="container py-20">
-        <SectionHeading title={orgSite ? "Our centers" : "Study centers on the platform"}
+        <SectionHeading title={orgSite ? "Our venues" : "Venues on the platform"}
           action={<Button variant="outline" className="rounded-full" asChild><Link to="/centers">View all centers</Link></Button>} />
         <BranchGrid data={list.slice(0, 6)} loading={branches.isLoading} />
       </section>
@@ -160,7 +160,7 @@ export function HomePage() {
         <section className="relative isolate overflow-hidden">
           <HairlineBackdrop figure="tiers" className="-right-48 top-8 w-[42rem]" />
           <div className="container pointer-events-none relative pb-20 [&>*]:pointer-events-auto">
-            <SectionHeading title="Workshops, mock exams and group sessions"
+            <SectionHeading title="Workshops, screenings and parties"
               action={<Button variant="outline" className="rounded-full" asChild><Link to="/events">View all events</Link></Button>} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{events.data.results.map((e) => <EventCard key={e.id} e={e} />)}</div>
           </div>
@@ -173,18 +173,18 @@ export function HomePage() {
         <div className="container pointer-events-none relative pb-28">
         <div className="grid grid-cols-1 items-center gap-10 border-t border-foreground/15 pt-14 lg:grid-cols-12 [&>*]:pointer-events-auto">
           <div className="lg:col-span-5">
-            <h2 className="max-w-xl text-balance text-4xl font-medium leading-[1.05] tracking-[-0.04em] sm:text-[3.5rem]">Find a free desk for this afternoon</h2>
-            <Button size="lg" className="mt-8 rounded-full px-7" asChild><Link to="/centers">Browse study centers</Link></Button>
+            <h2 className="max-w-xl text-balance text-4xl font-medium leading-[1.05] tracking-[-0.04em] sm:text-[3.5rem]">{biz.closing.title}</h2>
+            <Button size="lg" className="mt-8 rounded-full px-7" asChild><Link to="/centers">Browse venues</Link></Button>
           </div>
-          {/* A reading hall drawn in line: point at a desk and its chair slides out and its lamp swings up */}
-          <Hairline source={hallFigure} className="hairline-paper mx-auto w-full max-w-xl lg:col-span-7" />
+          {/* A second line drawing for the kind of business (business.ts): desks, a honeycomb, a lecture hall or a party hall */}
+          <Hairline source={biz.closing.figure} showReadout={false} className="hairline-paper mx-auto w-full max-w-xl lg:col-span-7" />
         </div>
         </div>
       </section>
 
       {/* Mobile action bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 shadow-tier3 backdrop-blur md:hidden">
-        <Button className="h-12 w-full text-base" asChild><Link to="/centers">Browse study centers</Link></Button>
+        <Button className="h-12 w-full text-base" asChild><Link to="/centers">Browse venues</Link></Button>
       </div>
     </>
   );
@@ -192,7 +192,7 @@ export function HomePage() {
 
 function BranchGrid({ data, loading }: { data?: PublicBranch[]; loading: boolean }) {
   if (loading) return <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-2xl" />)}</div>;
-  if (!data?.length) return <div className="rounded-2xl border bg-card"><EmptyState title="No study centers listed yet" description="Centers appear here once they are published." /></div>;
+  if (!data?.length) return <div className="rounded-2xl border bg-card"><EmptyState title="No venues listed yet" description="Venues appear here once they are published." /></div>;
   return <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{data.map((b) => <BranchCard key={b.id} b={b} />)}</div>;
 }
 
@@ -215,7 +215,7 @@ export function CentersPage() {
   const shown = city ? all.filter((b) => b.city === city) : all;
   return (
     <>
-      <PageHero eyebrow="Study centers" title="Find your place to focus" text="Search by name or city, then pick a seat on the live floor plan.">
+      <PageHero eyebrow="Venues" title="Find a place and the exact spot in it" text="Search by name or city, then pick a seat, a desk or a bay on the live floor plan.">
         <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border bg-card p-2 shadow-tier1">
           <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="City or center…" aria-label="Search"
@@ -298,7 +298,7 @@ export function BranchDetailPage() {
     enabled: !!id,
   });
   if (isLoading) return <div className="container space-y-6 py-10"><Skeleton className="h-56 rounded-3xl" /><Skeleton className="h-64 rounded-2xl" /></div>;
-  if (error || !b) return <div className="container py-16"><div className="rounded-2xl border bg-card"><EmptyState title="Study center not found" description="It may have been unpublished." /></div></div>;
+  if (error || !b) return <div className="container py-16"><div className="rounded-2xl border bg-card"><EmptyState title="Venue not found" description="It may have been unpublished." /></div></div>;
   const address = [b.address_line1, b.address_line2, b.city, b.state, b.postal_code].filter(Boolean).join(", ");
   const state = openState(b.operating_hours, b.timezone);
   const today = nowIn(b.timezone).weekday;
@@ -308,7 +308,7 @@ export function BranchDetailPage() {
   return (
     <div className="pb-16">
       <div className="container pt-6">
-        <Link to="/centers" className="text-sm text-muted-foreground hover:text-foreground">← All study centers</Link>
+        <Link to="/centers" className="text-sm text-muted-foreground hover:text-foreground">← All venues</Link>
       </div>
       <div className="container mt-4">
         <CoverArt name={b.name} className="rounded-3xl px-6 py-10 text-white shadow-tier2 sm:px-10 sm:py-14">
@@ -347,7 +347,7 @@ export function BranchDetailPage() {
 
           <section className="space-y-5">
             <div className="flex items-end justify-between">
-              <h2 className="text-2xl font-medium tracking-[-0.02em]">Study spaces</h2>
+              <h2 className="text-2xl font-medium tracking-[-0.02em]">Spaces</h2>
               {roomCount ? <span className="text-sm text-muted-foreground">{roomCount} room{roomCount === 1 ? "" : "s"} · {seatCount} seats</span> : null}
             </div>
             {!b.floors?.length || !roomCount ? <div className="rounded-2xl border bg-card"><EmptyState title="No rooms published yet" /></div> : null}
@@ -407,10 +407,10 @@ export function AboutPage() {
   const orgSite = useSite((s) => s.site?.mode === "organization");
   return (
     <>
-      <PageHero eyebrow="About" title={orgSite ? `About ${brand.name}` : "Built for focused study"}
+      <PageHero eyebrow="About" title={orgSite ? `About ${brand.name}` : "Every seat and spot, bookable"}
         text={orgSite
-          ? brand.tagline || "Quiet, comfortable study spaces you can book online, by the hour or by the month."
-          : "Smart Study Center is a booking and management platform for libraries, reading rooms and study centers."} />
+          ? brand.tagline || "Seats, desks, parking and halls you can book online, by the hour or by the month."
+          : "Seats and Spots is a booking and management platform for anything with a floor plan: study halls, coworking desks, parking, offices and party halls."} />
       <section data-reveal-stagger className="container grid grid-cols-1 gap-6 py-16 md:grid-cols-3">
         {[
           { icon: Grid3x3, title: "For students", text: "Find a center, choose a seat on the floor plan and book it online, from an hour to a month." },

@@ -1,4 +1,4 @@
-import { CornerDownLeft, ExternalLink, GraduationCap, LayoutDashboard, LogOut, Menu, Search, User as UserIcon } from "lucide-react";
+import { CornerDownLeft, ExternalLink, LayoutDashboard, LayoutPanelLeft, LogOut, Menu, Search, User as UserIcon } from "lucide-react";
 import * as React from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/page";
@@ -124,7 +124,7 @@ export function UserMenu() {
         </DropdownMenuItem>
         {user.is_staff_member ? (
           <DropdownMenuItem onSelect={() => navigate("/admin")}>
-            <GraduationCap /> Admin dashboard
+            <LayoutPanelLeft /> Admin dashboard
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />

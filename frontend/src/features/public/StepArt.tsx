@@ -22,7 +22,7 @@ function Frame({ children, label }: { children: React.ReactNode; label: string }
 /** 1. Find a center: a street map, three centers, and a pin dropping on one */
 export function FindArt() {
   return (
-    <Frame label="A map with a pin dropped on a study center">
+    <Frame label="A map with a pin dropped on a venue">
       <g stroke={ink(0.14)} strokeWidth="1">
         {[44, 104, 168, 214].map((x) => <line key={x} x1={x} y1="0" x2={x} y2="150" />)}
         {[34, 84, 122].map((y) => <line key={y} x1="0" y1={y} x2="240" y2={y} />)}
@@ -47,7 +47,7 @@ export function PickArt() {
   const desks = [0, 1, 2, 3, 4, 5, 6, 7];
   const taken = new Set([1, 4, 6]);
   return (
-    <Frame label="A time strip with two hours booked, and the desk chosen for them">
+    <Frame label="A time strip with two hours booked, and the spot chosen for them">
       <defs>
         <pattern id="art-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="5" stroke={ink(0.28)} strokeWidth="1.3" />

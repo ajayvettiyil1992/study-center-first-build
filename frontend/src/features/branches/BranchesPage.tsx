@@ -210,7 +210,7 @@ export function BranchesPage() {
     <>
       <PageHeader
         title="Branches"
-        description="Study center locations, their addresses, facilities and opening hours."
+        description="Venue locations, their addresses, facilities and opening hours."
         crumbs={[{ label: "Admin", to: "/admin" }, { label: "Branches" }]}
         actions={canCreate ? <Button onClick={() => setEditing(null)}><Plus /> New branch</Button> : null}
       />
