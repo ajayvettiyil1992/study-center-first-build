@@ -65,7 +65,7 @@ export function PaymentsPage() {
       <DataTable data={list.data} isLoading={list.isLoading} error={list.error} page={t.page} pageSize={t.pageSize} onPageChange={t.setPage} ordering={t.ordering} onOrderingChange={t.setOrdering}
         empty={{ title: "No payments" }}
         columns={[
-          { key: "ref", header: "Reference", cell: (p) => <div><div className="font-medium">{p.reference}</div><div className="text-xs text-muted-foreground">{p.gateway_payment_id ?? p.gateway_order_id ?? p.gateway}</div></div> },
+          { key: "ref", header: "Reference", cell: (p) => <div><div className="font-mono text-[13px]">{p.reference}</div><div className="text-xs text-muted-foreground">{p.gateway_payment_id ?? p.gateway_order_id ?? p.gateway}</div></div> },
           { key: "customer", header: "Customer", cell: (p) => <div><div>{p.customer.full_name}</div><div className="text-xs text-muted-foreground">{p.customer.email}</div></div> },
           { key: "for", header: "For", cell: (p) => <div className="max-w-xs truncate" title={p.description}>{p.description}</div> },
           { key: "amount", header: "Amount", sortKey: "amount", cell: (p) => <div>{formatMoney(p.amount, p.currency)}{Number(p.refunded_amount) ? <div className="text-xs text-muted-foreground">−{formatMoney(p.refunded_amount, p.currency)} refunded</div> : null}</div> },

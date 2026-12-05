@@ -53,7 +53,7 @@ function FloorForm({ initial, defaultBranch, onDone }: { initial?: Floor; defaul
           ))}
         </Select>
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Name" error={e.name?.message}><Input placeholder="Ground floor" {...form.register("name")} /></Field>
         <Field label="Level" error={e.level?.message} hint="0 = ground, negative = basement"><Input type="number" {...form.register("level")} /></Field>
       </div>

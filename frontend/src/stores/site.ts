@@ -4,6 +4,7 @@
  * `/api/v1/site/`; branding (colour, name, logo) is applied before the first screen renders.
  */
 import { create } from "zustand";
+import type { BusinessType } from "@/types/api";
 
 export interface SiteBranding {
   name: string;
@@ -11,6 +12,8 @@ export interface SiteBranding {
   hero_title: string;
   hero_subtitle: string;
   logo_url: string | null;
+  /** A photo of the study hall, shown beside the sign-in form. */
+  signin_photo_url?: string | null;
   primary_color: string;
   support_email: string;
   support_phone: string;
@@ -19,7 +22,7 @@ export interface SiteBranding {
 export interface SiteInfo {
   mode: "platform" | "organization";
   dedicated: boolean;
-  organization: { id: string; name: string; slug: string } | null;
+  organization: { id: string; name: string; slug: string; business_type?: BusinessType } | null;
   branding: SiteBranding;
   primary_url?: string | null;
   platform_domain: string;
@@ -95,8 +98,8 @@ export const useSite = create<SiteState>((set, get) => ({
 export function useBranding(): SiteBranding {
   return (
     useSite((s) => s.site?.branding) ?? {
-      name: "Smart Study Center", tagline: "", hero_title: "", hero_subtitle: "", logo_url: null,
-      primary_color: "#1d4ed8", support_email: "", support_phone: "",
+      name: "Seats and Spots", tagline: "", hero_title: "", hero_subtitle: "", logo_url: null,
+      primary_color: "#11105b", support_email: "", support_phone: "",
     }
   );
 }

@@ -62,7 +62,7 @@ function RuleForm({ initial, onDone }: { initial?: PricingRule; onDone: () => vo
   return (
     <form onSubmit={submit} className="space-y-3">
       <FormError message={err} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Name"><Input value={v.name as string} onChange={set("name")} placeholder="Standard hourly" required /></Field>
         <Field label="Organization"><Select value={v.organization as string} onChange={set("organization")} disabled={!!initial}><option value="">Select…</option>{orgs.data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>
         <Field label="Branch" hint="Empty = all branches"><Select value={v.branch as string} onChange={set("branch")}><option value="">All branches</option>{branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
@@ -119,7 +119,7 @@ function PromoForm({ initial, onDone }: { initial?: PromoCode; onDone: () => voi
   return (
     <form onSubmit={submit} className="space-y-3">
       <FormError message={err} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Code"><Input className="uppercase" value={v.code as string} onChange={set("code")} required /></Field>
         <Field label="Organization"><Select value={v.organization as string} onChange={set("organization")} disabled={!!initial}><option value="">Select…</option>{orgs.data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>
         <Field label="Branch"><Select value={v.branch as string} onChange={set("branch")}><option value="">All branches</option>{branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>

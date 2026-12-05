@@ -10,7 +10,7 @@ import { cn } from "@/utils/cn";
 import { UserMenu } from "./AdminLayout";
 
 const LINKS = [
-  { to: "/centers", label: "Study Centers" },
+  { to: "/centers", label: "Venues" },
   { to: "/events", label: "Events" },
   { to: "/about", label: "About" },
 ];
@@ -28,11 +28,11 @@ function SiteFooter() {
   const status = useAuth((s) => s.status);
   return (
     <footer className="border-t bg-muted/30 pb-24 lg:pb-0">
-      <div className="container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="container grid grid-cols-1 gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3 lg:col-span-2">
           <BrandMark />
           <p className="max-w-sm text-sm text-muted-foreground">
-            {b.tagline || (orgSite ? "Quiet, comfortable study spaces you can book online." : "Find a study center, pick your exact seat and book it in seconds.")}
+            {b.tagline || (orgSite ? "Seats, desks, parking and halls you can book online." : "Find a venue, pick your exact seat or spot and book it in seconds.")}
           </p>
           <div className="space-y-1 text-sm text-muted-foreground">
             {b.support_email ? <a href={`mailto:${b.support_email}`} className="flex items-center gap-2 hover:text-foreground"><Mail className="h-4 w-4" />{b.support_email}</a> : null}
@@ -88,6 +88,7 @@ export function PublicLayout() {
           </Link>
           <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
             {LINKS.map((l) => <NavLink key={l.to} to={l.to} className={navClass}>{l.label}</NavLink>)}
+            {status === "authenticated" ? <NavLink to="/account" className={navClass}>My account</NavLink> : null}
           </nav>
           <div className="flex-1" />
           {status === "authenticated" ? (
@@ -109,6 +110,7 @@ export function PublicLayout() {
           <div className="border-t bg-background md:hidden">
             <nav className="container flex flex-col gap-1 py-3" aria-label="Mobile">
               {LINKS.map((l) => <NavLink key={l.to} to={l.to} className={navClass}>{l.label}</NavLink>)}
+              {status === "authenticated" ? <NavLink to="/account" className={navClass}>My account</NavLink> : null}
               {status !== "authenticated" ? (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Button variant="outline" asChild><Link to="/login">Sign in</Link></Button>

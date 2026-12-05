@@ -72,7 +72,7 @@ function SeatForm({ initial, roomId, onDone }: { initial?: Seat; roomId?: string
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <FormError message={formError} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Room" error={e.room?.message} className="sm:col-span-2">
           <Select {...form.register("room")} disabled={!!initial}>
             <option value="">Select…</option>
@@ -180,7 +180,7 @@ function BulkGenerateForm({ roomId, onDone }: { roomId?: string; onDone: () => v
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <FormError message={formError} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Room" error={e.room?.message}>
           <Select {...form.register("room")}>
             <option value="">Select…</option>

@@ -11,7 +11,7 @@ import {
   renumberSeats,
 } from "./operations";
 import { useEditor } from "./store";
-import { emptyDocument, type LayoutObject } from "./types";
+import { emptyDocument, isBookable, numberPrefix, type LayoutObject } from "./types";
 
 const seat = (id: string, n: string, x: number, y: number, extra: Partial<LayoutObject> = {}): LayoutObject => ({
   id, type: "seat", seatNumber: n, x, y, width: 60, height: 60, rotation: 0, properties: { category: "standard" }, ...extra,
@@ -136,5 +136,32 @@ describe("editor store history", () => {
     const objects = useEditor.getState().doc.objects;
     expect(objects).toHaveLength(3);
     expect(new Set(objects.map((o) => o.seatNumber)).size).toBe(3);
+  });
+});
+
+describe("parking bays", () => {
+  const bay = (id: string, n: string, vehicle: "car" | "two_wheeler" = "car"): LayoutObject => ({
+    id, type: "parking_bay", seatNumber: n, x: 0, y: 0, width: 250, height: 500, rotation: 0, properties: { vehicle },
+  });
+  it("numbers bays by vehicle and never reuses a number a seat or bay holds", () => {
+    expect(numberPrefix(bay("a", "P01"))).toBe("P");
+    expect(numberPrefix(bay("a", "T01", "two_wheeler"))).toBe("T");
+    expect(numberPrefix(seat("s", "S01", 0, 0))).toBe("S");
+    expect(nextSeatNumber([bay("a", "P01"), bay("b", "p02")], "P")).toBe("P03");
+    expect(nextSeatNumber([bay("a", "S01")], "S")).toBe("S02");
+  });
+  it("copies a bay with a fresh number of its own kind, and flags two bays with one number", () => {
+    const { copies } = duplicateObjects([bay("a", "T01", "two_wheeler")], [bay("a", "T01", "two_wheeler")]);
+    expect(copies[0].seatNumber).toBe("T02");
+    expect(isBookable(copies[0])).toBe(true);
+    const doc = { ...emptyDocument(), objects: [bay("a", "P01"), bay("b", "P01")] };
+    expect(findProblems(doc).duplicateIds).toEqual(new Set(["a", "b"]));
+  });
+  it("lays out a row of bays from the generator", () => {
+    const bays = generateSeatGrid({
+      type: "parking_bay", rows: 1, columns: 3, originX: 0, originY: 0, seatWidth: 250, seatHeight: 500, spacingX: 0, spacingY: 0,
+      scheme: "sequential", prefix: "P", padding: 2, start: 1, startRow: 0, rotation: 0, properties: { vehicle: "car", category: "car_bay" },
+    });
+    expect(bays.map((b) => [b.type, b.seatNumber, b.x])).toEqual([["parking_bay", "P01", 0], ["parking_bay", "P02", 250], ["parking_bay", "P03", 500]]);
   });
 });

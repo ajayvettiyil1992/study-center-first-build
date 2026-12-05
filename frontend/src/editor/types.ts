@@ -16,7 +16,23 @@ export type ObjectType =
   | "window"
   | "partition"
   | "cabinet"
-  | "label";
+  | "label"
+  | "parking_bay"
+  | "lane"
+  | "pillar";
+
+export type Vehicle = "car" | "two_wheeler";
+
+/** Objects a customer can book: study seats, and parking bays (booked like a seat, with a vehicle). */
+export const BOOKABLE_TYPES: ReadonlySet<ObjectType> = new Set<ObjectType>(["seat", "parking_bay"]);
+export const isBookable = (o: { type: ObjectType }) => BOOKABLE_TYPES.has(o.type);
+export const isBay = (o: { type: ObjectType }) => o.type === "parking_bay";
+export const BAY_CATEGORY: Record<Vehicle, string> = { car: "car_bay", two_wheeler: "two_wheeler_bay" };
+export const PARKING_CATEGORIES = new Set(Object.values(BAY_CATEGORY));
+/** The letter a new number starts with: S for a seat, P for a car bay, T for a two-wheeler bay. */
+export const numberPrefix = (o: { type: ObjectType; properties?: ObjectProperties }) =>
+  o.type !== "parking_bay" ? "S" : o.properties?.vehicle === "two_wheeler" ? "T" : "P";
+export const vehicleOf = (o: { properties?: ObjectProperties }): Vehicle => (o.properties?.vehicle === "two_wheeler" ? "two_wheeler" : "car");
 
 export interface ObjectProperties {
   category?: string;
@@ -26,6 +42,7 @@ export interface ObjectProperties {
   color?: string;
   swing?: "left" | "right" | "none";
   fontSize?: number;
+  vehicle?: Vehicle;
 }
 
 export interface LayoutObject {

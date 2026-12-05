@@ -37,7 +37,7 @@ export function PageHeader({
       ) : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-headline sm:text-[2rem]">{title}</h1>
+          <h1 className="text-3xl font-medium tracking-[-0.03em] sm:text-[2.25rem]">{title}</h1>
           {description ? <p className="mt-1.5 max-w-2xl text-[15px] text-muted-foreground">{description}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -122,7 +122,7 @@ export function FilterPills<T extends string>({ value, onChange, items, classNam
             aria-selected={active}
             onClick={() => onChange(i.value)}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all duration-200 active:scale-95",
+              "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.97]",
               active ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-foreground/80 hover:bg-accent",
             )}
           >
@@ -147,23 +147,23 @@ export function StatCard({ label, value, icon: Icon, sub, trend, to, loading, ch
   children?: React.ReactNode;
 }) {
   const body = (
-    <div className={cn("h-full rounded-3xl border bg-card p-5 shadow-tier1", to && "lift")}>
+    <div className={cn("h-full rounded-3xl border border-black/[0.05] bg-card p-5 shadow-tier1", to && "lift")}>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
-        {Icon ? <Icon className="h-5 w-5 text-primary" /> : null}
+        <p className="paper-label">{label}</p>
+        {Icon ? <Icon className="h-5 w-5 text-muted-foreground" /> : null}
       </div>
       <div className="mt-3 flex flex-wrap items-baseline gap-2">
-        {loading ? <span className="shimmer h-8 w-20 rounded-lg" /> : <span className="text-3xl font-bold tracking-headline tabular-nums">{typeof value === "number" ? <CountUp value={value} /> : value}</span>}
+        {loading ? <span className="shimmer h-10 w-24 rounded-lg" /> : <span className="num-display text-[2.75rem]">{typeof value === "number" ? <CountUp value={value} /> : value}</span>}
         {trend && !loading ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{trend}</span> : null}
       </div>
-      {sub && !loading ? <p className="mt-1 text-sm text-muted-foreground">{sub}</p> : null}
+      {sub && !loading ? <p className="mt-2 text-[13px] text-muted-foreground">{sub}</p> : null}
       {children}
     </div>
   );
   return to ? <Link to={to} className="block h-full">{body}</Link> : body;
 }
 
-const AVATAR_TONES = ["bg-primary text-white", "bg-violet-600 text-white", "bg-emerald-600 text-white", "bg-rose-600 text-white", "bg-amber-500 text-white", "bg-sky-600 text-white"];
+const AVATAR_TONES = ["bg-primary text-white", "bg-foreground text-card", "bg-[#ffb48a] text-foreground", "bg-[#e6e0d2] text-foreground", "bg-muted text-foreground border"];
 
 /** Initials avatar (colour derived from the name). */
 export function Avatar({ name, className }: { name: string; className?: string }) {
@@ -186,7 +186,7 @@ export function DateChip({ iso, timeZone }: { iso: string; timeZone?: string }) 
   return (
     <span className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-full bg-primary/10 text-primary">
       <span className="text-[10px] font-semibold leading-none">{month}</span>
-      <span className="text-xl font-bold leading-tight">{day}</span>
+      <span className="text-xl font-medium leading-tight">{day}</span>
     </span>
   );
 }
@@ -195,7 +195,7 @@ export function DateChip({ iso, timeZone }: { iso: string; timeZone?: string }) 
 export function SectionTitle({ title, action, className }: { title: string; action?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("mb-4 flex items-end justify-between gap-3", className)}>
-      <h2 className="text-xl font-bold tracking-headline">{title}</h2>
+      <h2 className="text-xl font-medium tracking-[-0.02em]">{title}</h2>
       {action ? <div className="text-sm font-semibold text-primary">{action}</div> : null}
     </div>
   );

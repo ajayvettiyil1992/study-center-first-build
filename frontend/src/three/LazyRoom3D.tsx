@@ -5,7 +5,7 @@ import type { Room3DProps } from "./Room3D";
 /** three.js is ~600 kB; load it only on screens that actually show a 3D view. */
 const Room3DImpl = React.lazy(() => import("./Room3D"));
 
-function supportsWebGL(): boolean {
+export function supportsWebGL(): boolean {
   try {
     const canvas = document.createElement("canvas");
     return !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));

@@ -1,4 +1,4 @@
-import type { LayoutDocument, LayoutObject } from "./types";
+import { isBookable, type LayoutDocument, type LayoutObject } from "./types";
 
 const FILL: Partial<Record<LayoutObject["type"], string>> = {
   desk: "#e7d3b5",
@@ -10,6 +10,8 @@ const FILL: Partial<Record<LayoutObject["type"], string>> = {
   partition: "#94a3b8",
   window: "#bae6fd",
   door: "#fde68a",
+  lane: "#9aa1ab",
+  pillar: "#64748b",
 };
 
 /** Static SVG thumbnail of a layout document (cheap; used in lists, cards and history). */
@@ -44,11 +46,11 @@ export function LayoutPreview({
         if (o.type === "round_table") {
           return <ellipse key={o.id} cx={cx} cy={cy} rx={o.width / 2} ry={o.height / 2} fill={FILL.round_table} transform={transform} />;
         }
-        const fill = o.type === "seat" ? categoryColors[o.properties?.category ?? "standard"] ?? "#64748b" : FILL[o.type] ?? "#e2e8f0";
+        const fill = isBookable(o) ? categoryColors[o.properties?.category ?? "standard"] ?? "#64748b" : FILL[o.type] ?? "#e2e8f0";
         return (
           <g key={o.id} transform={transform}>
-            <rect x={o.x} y={o.y} width={o.width} height={o.height} rx={o.type === "seat" ? Math.min(o.width, o.height) * 0.15 : 0} fill={fill} />
-            {o.type === "seat" && showNumbers ? (
+            <rect x={o.x} y={o.y} width={o.width} height={o.height} rx={isBookable(o) ? Math.min(o.width, o.height) * 0.15 : 0} fill={fill} />
+            {isBookable(o) && showNumbers ? (
               <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(o.width, o.height) * 0.32} fill="#fff" fontWeight={600}>
                 {o.seatNumber}
               </text>

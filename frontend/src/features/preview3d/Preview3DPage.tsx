@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { layoutApi, useCategoriesFor } from "@/features/designer/api";
-import type { LayoutDocument } from "@/editor/types";
+import { isBay, isBookable, vehicleOf, type LayoutDocument } from "@/editor/types";
 import { useOptions } from "@/hooks/useResource";
 import { can, useAuth } from "@/stores/auth";
 import { LazyRoom3D } from "@/three/LazyRoom3D";
@@ -41,7 +41,8 @@ export function Preview3DPage() {
 
   const effectiveSource: Source = publishedNumber ? source : "draft";
   const doc: LayoutDocument | undefined = effectiveSource === "published" ? published.data?.document : layout.data?.draft.document;
-  const seat = doc?.objects.find((o) => o.id === picked && o.type === "seat");
+  const seat = doc?.objects.find((o) => o.id === picked && isBookable(o));
+  const bayCount = doc?.objects.filter(isBay).length ?? 0;
   const room = rooms.data?.find((r) => r.id === roomId);
   const heightM = room ? Number(room.height) * (room.unit === "ft" ? 0.3048 : room.unit === "cm" ? 0.01 : 1) : undefined;
 
@@ -94,14 +95,20 @@ export function Preview3DPage() {
       ) : !doc ? (
         <Card><EmptyState title="Could not load this layout" /></Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1fr_260px]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_260px]">
           <div className="h-[65vh]">
             <LazyRoom3D doc={doc} roomHeight={heightM} categoryColors={categoryColors} selectedIds={picked ? new Set([picked]) : undefined} onSeatClick={(id) => setPicked((p) => (p === id ? null : id))} />
           </div>
           <Card className="h-fit">
-            <CardHeader><CardTitle className="text-base">{seat ? `Seat ${seat.seatNumber}` : "Room"}</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">{seat ? `${isBay(seat) ? "Bay" : "Seat"} ${seat.seatNumber}` : bayCount ? "Parking area" : "Room"}</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              {seat ? (
+              {seat && isBay(seat) ? (
+                <>
+                  <Row label="Vehicle">{vehicleOf(seat) === "car" ? "Car" : "Two-wheeler"}</Row>
+                  <Row label="Size">{seat.width} × {seat.height} cm</Row>
+                  <Button size="sm" variant="ghost" onClick={() => setPicked(null)}>Clear selection</Button>
+                </>
+              ) : seat ? (
                 <>
                   <Row label="Category">{titleCase(seat.properties?.category ?? "standard")}</Row>
                   <Row label="Tier"><Badge variant={seat.properties?.tier === "premium" ? "default" : "secondary"}>{titleCase(seat.properties?.tier ?? "standard")}</Badge></Row>
@@ -113,9 +120,9 @@ export function Preview3DPage() {
               ) : (
                 <>
                   <Row label="Size">{doc.room.width / 100} × {doc.room.height / 100} m</Row>
-                  <Row label="Seats">{doc.objects.filter((o) => o.type === "seat").length}</Row>
+                  {bayCount ? <Row label="Bays">{bayCount}</Row> : <Row label="Seats">{doc.objects.filter((o) => o.type === "seat").length}</Row>}
                   <Row label="Objects">{doc.objects.length}</Row>
-                  <p className="pt-2 text-xs text-muted-foreground">Click a seat to see its details.</p>
+                  <p className="pt-2 text-xs text-muted-foreground">Click a {bayCount ? "bay" : "seat"} to see its details.</p>
                 </>
               )}
             </CardContent>

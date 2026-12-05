@@ -11,6 +11,7 @@ import { AboutPage, BranchDetailPage, CentersPage, HomePage, NotFoundPage } from
 import { EventDetailPage, EventsPage } from "@/features/public/PublicEvents";
 import { FloorsPage } from "@/features/spaces/FloorsPage";
 import { RoomsPage } from "@/features/spaces/RoomsPage";
+import { ParkingPage } from "@/features/spaces/ParkingPage";
 import { SeatCategoriesPage } from "@/features/spaces/SeatCategoriesPage";
 import { SeatsPage } from "@/features/spaces/SeatsPage";
 import { StaffPage } from "@/features/staff/StaffPage";
@@ -18,6 +19,7 @@ import { AccountLayout } from "@/layouts/AccountLayout";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { PublicLayout } from "@/layouts/PublicLayout";
 import { RequireAuth, RequireStaff } from "./guards";
+import { ACCOUNT_VENUES, VenueBaseContext } from "@/features/public/venue-base";
 
 const lazy = <T, K extends keyof T>(load: () => Promise<T>, name: K) =>
   React.lazy(() => load().then((m) => ({ default: m[name] as unknown as React.ComponentType })));
@@ -77,6 +79,8 @@ export const router = createBrowserRouter([
         children: [
           { path: "/account", element: auth(<AccountDashboardPage />) },
           { path: "/account/profile", element: auth(<ProfilePage />) },
+          { path: "/account/book", element: auth(<VenueBaseContext.Provider value={ACCOUNT_VENUES}><CentersPage /></VenueBaseContext.Provider>) },
+          { path: "/account/book/:id", element: auth(<VenueBaseContext.Provider value={ACCOUNT_VENUES}><BranchDetailPage /></VenueBaseContext.Provider>) },
           { path: "/account/bookings", element: auth(<MyBookingsPage />) },
           { path: "/account/bookings/:id", element: auth(<BookingDetailPage />) },
           { path: "/account/memberships", element: auth(<MyMembershipsPage />) },
@@ -100,6 +104,7 @@ export const router = createBrowserRouter([
       { path: "branches", element: <BranchesPage /> },
       { path: "floors", element: <FloorsPage /> },
       { path: "rooms", element: <RoomsPage /> },
+      { path: "parking", element: <ParkingPage /> },
       { path: "seats", element: <SeatsPage /> },
       { path: "seat-categories", element: <SeatCategoriesPage /> },
       { path: "staff", element: <StaffPage /> },

@@ -32,8 +32,8 @@ export function BranchPlans({ branchId, timezone }: { branchId: string; timezone
   if (!plans.data?.length) return null;
   return (
     <div className="space-y-3">
-      <h2 className="text-2xl font-bold tracking-headline">Memberships</h2>
-      <div data-reveal-stagger className="grid gap-3 sm:grid-cols-2">
+      <h2 className="text-2xl font-medium tracking-headline">Memberships</h2>
+      <div data-reveal-stagger className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {plans.data.map((p) => (
           <Card key={p.id} className="flex flex-col rounded-2xl shadow-sm transition-shadow hover:shadow-md">
             <CardHeader className="pb-2">

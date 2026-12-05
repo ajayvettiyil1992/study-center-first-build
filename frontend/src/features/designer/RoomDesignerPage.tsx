@@ -92,6 +92,7 @@ export function RoomDesignerPage() {
         saveLabel="Save draft"
         status={status}
         highlightIds={highlight}
+        mode={room.category === "parking" ? "parking" : "seats"}
         templatesPanel={editable ? <TemplatesPanel roomId={roomId} organizationId={room.organization} branchId={room.branch} revision={revision} onApplied={(p) => adopt(p)} /> : undefined}
         actions={
           <>
@@ -165,7 +166,7 @@ function ValidateDialog({ open, onOpenChange, roomId, categoryColors, onHighligh
           <DialogTitle>Preview</DialogTitle>
           <DialogDescription>How the room will look once published, checked by the server against the publishing rules.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 md:grid-cols-[1fr_280px]">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_280px]">
           <div className="rounded-2xl border bg-slate-50 p-2">
             <LayoutPreview doc={doc} categoryColors={categoryColors} showNumbers className="max-h-[60vh] w-full" />
           </div>
@@ -258,7 +259,7 @@ function HistoryDialog({ open, onOpenChange, roomId, editable, categoryColors, o
           <DialogDescription>Every publish is kept as an immutable version. Restoring copies a version into the draft.</DialogDescription>
         </DialogHeader>
         {versions.data && !versions.data.length ? <p className="text-sm text-muted-foreground">Nothing published yet.</p> : null}
-        <div className="grid gap-4 md:grid-cols-[260px_1fr]">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[260px_1fr]">
           <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
             {versions.data?.map((v) => (
               <li key={v.id}>

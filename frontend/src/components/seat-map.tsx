@@ -3,7 +3,7 @@
  * Seats are keyboard-focusable buttons; status colours come from the seat tokens in index.css.
  */
 import * as React from "react";
-import type { LayoutDocument, LayoutObject } from "@/editor/types";
+import { isBay, isBookable, type LayoutDocument, type LayoutObject } from "@/editor/types";
 import { cn } from "@/utils/cn";
 
 export type MapSeatState = "available" | "selected" | "held" | "occupied" | "unavailable" | "mine" | "event" | "taken";
@@ -35,6 +35,7 @@ export const LEGEND: { state: MapSeatState; label: string }[] = [
 const FILL: Partial<Record<LayoutObject["type"], string>> = {
   desk: "#e7d3b5", chair: "#cbd5e1", table: "#ead9bf", round_table: "#ead9bf", cabinet: "#d6d3d1",
   wall: "#334155", partition: "#94a3b8", window: "#bae6fd", door: "#fde68a",
+  lane: "#9aa1ab", pillar: "#64748b",
 };
 
 export function SeatMap({
@@ -55,17 +56,18 @@ export function SeatMap({
 }) {
   const { width, height } = doc.room;
   const [focus, setFocus] = React.useState<string | null>(null);
+  const parking = doc.objects.some(isBay);
   return (
     <svg
       viewBox={`-10 -10 ${width + 20} ${height + 20}`}
       className={cn("h-full w-full select-none", className)}
       role="group"
-      aria-label="Seat map"
+      aria-label={parking ? "Parking plan" : "Seat map"}
       preserveAspectRatio="xMidYMid meet"
       data-testid="seat-map"
     >
-      <rect x={0} y={0} width={width} height={height} fill="#fff" stroke="#0f172a" strokeWidth={Math.max(2, width / 300)} />
-      {doc.objects.filter((o) => o.type !== "seat").map((o) => {
+      <rect x={0} y={0} width={width} height={height} fill={parking ? "#E5E7EB" : "#fff"} stroke="#0f172a" strokeWidth={Math.max(2, width / 300)} />
+      {doc.objects.filter((o) => !isBookable(o)).map((o) => {
         const cx = o.x + o.width / 2;
         const cy = o.y + o.height / 2;
         const transform = o.rotation ? `rotate(${o.rotation} ${cx} ${cy})` : undefined;
@@ -73,15 +75,26 @@ export function SeatMap({
           return <text key={o.id} x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fontSize={o.properties?.fontSize ?? 24} fill="#475569" transform={transform}>{o.label}</text>;
         }
         if (o.type === "round_table") return <ellipse key={o.id} cx={cx} cy={cy} rx={o.width / 2} ry={o.height / 2} fill={FILL.round_table} transform={transform} />;
+        if (o.type === "lane") {
+          const along = o.width >= o.height;
+          return (
+            <g key={o.id} transform={transform}>
+              <rect x={o.x} y={o.y} width={o.width} height={o.height} fill={FILL.lane} />
+              <line x1={along ? o.x : cx} y1={along ? cy : o.y} x2={along ? o.x + o.width : cx} y2={along ? cy : o.y + o.height}
+                stroke="#F8FAFC" strokeWidth={Math.min(o.width, o.height) * 0.025} strokeDasharray={`${Math.max(o.width, o.height) * 0.04} ${Math.max(o.width, o.height) * 0.03}`} />
+            </g>
+          );
+        }
         return <rect key={o.id} x={o.x} y={o.y} width={o.width} height={o.height} fill={FILL[o.type] ?? "#e2e8f0"} transform={transform} />;
       })}
-      {doc.objects.filter((o) => o.type === "seat").map((o) => {
+      {doc.objects.filter(isBookable).map((o) => {
         const cx = o.x + o.width / 2;
         const cy = o.y + o.height / 2;
         const transform = o.rotation ? `rotate(${o.rotation} ${cx} ${cy})` : undefined;
         const state = stateOf(o.id);
         const selectable = !!onToggle && (isSelectable ? isSelectable(o.id) : state === "available" || state === "selected");
-        const label = labelOf?.(o.id) ?? `Seat ${o.seatNumber} · ${state}`;
+        const bay = isBay(o);
+        const label = labelOf?.(o.id) ?? `${bay ? "Bay" : "Seat"} ${o.seatNumber} · ${state}`;
         const r = Math.min(o.width, o.height) * 0.15;
         return (
           <g
@@ -106,6 +119,9 @@ export function SeatMap({
             onBlur={() => setFocus(null)}
           >
             <title>{label}</title>
+            {bay ? (
+              <BayTile o={o} state={state} focused={focus === o.id} />
+            ) : (
             <g className="seat-tile">
             {/* Desk edge (front = local top) so orientation is visible */}
             <rect x={o.x + o.width * 0.08} y={o.y} width={o.width * 0.84} height={o.height * 0.18} rx={r / 2} fill="#CBD5E1" />
@@ -128,10 +144,40 @@ export function SeatMap({
               {o.seatNumber}
             </text>
             </g>
+            )}
           </g>
         );
       })}
     </svg>
+  );
+}
+
+/**
+ * A parking bay: painted lines down both sides and across the back, open at the front (its local top)
+ * onto the lane, and the bay's state filling the space between them.
+ */
+function BayTile({ o, state, focused }: { o: LayoutObject; state: MapSeatState; focused: boolean }) {
+  const t = TILE[state];
+  const line = Math.max(3, Math.min(o.width, o.height) * 0.035);
+  const inset = line * 1.6;
+  const r = Math.min(o.width, o.height) * 0.08;
+  const bike = o.properties?.vehicle === "two_wheeler";
+  const turn = ((o.rotation % 360) + 360) % 360;
+  const upsideDown = turn > 90 && turn < 270;
+  return (
+    <g className="seat-tile">
+      <rect x={o.x} y={o.y} width={o.width} height={o.height} fill="transparent" />
+      <rect x={o.x + inset} y={o.y + inset} width={o.width - inset * 2} height={o.height - inset * 2} rx={r}
+        fill={t.fill} stroke={focused ? "#0F172A" : t.stroke} strokeWidth={focused ? line * 1.4 : line * 0.7} strokeDasharray={t.dash} />
+      <path d={`M${o.x + line / 2} ${o.y} V${o.y + o.height - line / 2} H${o.x + o.width - line / 2} V${o.y}`} fill="none" stroke="#FFFFFF" strokeWidth={line} />
+      {bike ? null : <rect x={o.x + o.width * 0.28} y={o.y + o.height * 0.84} width={o.width * 0.44} height={o.height * 0.03} rx={o.height * 0.012} fill="#EAB308" />}
+      <text x={o.x + o.width / 2} y={o.y + o.height * 0.45} textAnchor="middle"
+        // a bay turned to face down the page keeps its number upright
+        transform={upsideDown ? `rotate(180 ${o.x + o.width / 2} ${o.y + o.height * 0.45})` : undefined} dominantBaseline="middle" fontSize={Math.min(o.width * 0.3, o.height * 0.14)}
+        fill={t.text} fontWeight={700} pointerEvents="none">
+        {o.seatNumber}
+      </text>
+    </g>
   );
 }
 

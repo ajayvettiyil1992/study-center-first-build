@@ -1,6 +1,6 @@
-# Smart Study Center Management & Virtual Seat Booking Platform
+# Seats and Spots (seatsnspots): Management & Virtual Seat Booking Platform
 
-A multi-organization, multi-branch platform for study centers. It covers seat booking, memberships,
+A multi-organization, multi-branch platform for any venue with bookable seats and spots: study halls, coworking desks, parking, offices and party halls. It covers seat booking, memberships,
 study events, a 2D floor-plan designer and 3D visualization.
 
 **Stack:** Django 5.2 + DRF + Channels + PostgreSQL 16 + Redis + Celery · React 18 + TypeScript + Vite + Tailwind + shadcn-style UI + TanStack Query + Zustand + React Konva + React Three Fiber + Recharts · Razorpay · Docker + Nginx.

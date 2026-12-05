@@ -8,7 +8,11 @@ import { boxCentre, cmToWorld, docRotationToY, rotateOffset } from "./units";
 
 export type PartKind =
   | "seat_desk"
+  | "seat_leg"
   | "seat_chair"
+  | "seat_back"
+  | "seat_post"
+  | "seat_base"
   | "desk"
   | "chair"
   | "table"
@@ -17,7 +21,19 @@ export type PartKind =
   | "wall"
   | "partition"
   | "door"
-  | "window";
+  | "window"
+  | "lane"
+  | "pillar"
+  | "bay_pad"
+  | "bay_line"
+  | "bay_stop"
+  | "car_body"
+  | "car_cabin"
+  | "bike_body"
+  | "bike_bar";
+
+/** The parts of a parked vehicle: shown only on a bay that is taken. */
+export const VEHICLE_PARTS: readonly PartKind[] = ["car_body", "car_cabin", "bike_body", "bike_bar"];
 
 export interface Part {
   kind: PartKind;
@@ -36,12 +52,16 @@ export interface SeatInfo {
   seatNumber: string;
   category?: string;
   tier?: string;
+  /** Set on a parking bay: what parks there. */
+  vehicle?: "car" | "two_wheeler";
   /** World centre of the whole seat footprint (for labels and camera focus). */
   centre: [number, number, number];
 }
 
 export interface BuiltScene {
   room: { width: number; depth: number; height: number };
+  /** True when the room has parking bays: it is drawn as a car park, on concrete. */
+  parking: boolean;
   parts: Part[];
   seats: SeatInfo[];
   labels: { id: string; text: string; position: [number, number, number] }[];
@@ -77,20 +97,74 @@ function box(o: LayoutObject, kind: PartKind, height: number, base = 0): Part {
 /**
  * A seat footprint is split along its local y axis: the desk occupies the front 45 % (the local
  * top edge faces the desk, see 05-layout-document.md) and the chair sits in the back half.
+ *
+ * The desk is a top on two side legs; the chair a cushion with a backrest on the side away from the
+ * desk, on a post and a round base. Every part carries the seat id, so any of them picks the seat.
  */
 function seatParts(o: LayoutObject): Part[] {
   const w = cmToWorld(o.width);
   const d = cmToWorld(o.height);
   const [cx, cz] = boxCentre(o.x, o.y, o.width, o.height);
   const rot = docRotationToY(o.rotation);
+  const topW = w * 0.94;
   const deskDepth = d * 0.45;
-  const chairSize = Math.min(w * 0.7, d * 0.45);
-  const [ddx, ddz] = rotateOffset(0, -d / 2 + deskDepth / 2, o.rotation);
-  const [cdx, cdz] = rotateOffset(0, d / 2 - chairSize / 2 - d * 0.03, o.rotation);
+  const chair = Math.min(w * 0.62, d * 0.42);
+  const deskZ = -d / 2 + deskDepth / 2;
+  const chairZ = d / 2 - chair / 2 - d * 0.04;
+  const legH = HEIGHTS.desk - HEIGHTS.deskTop;
+  const backH = 0.38;
+  const at = (dx: number, dz: number, y: number, size: [number, number, number], kind: PartKind): Part => {
+    const [ox, oz] = rotateOffset(dx, dz, o.rotation);
+    return { kind, objectId: o.id, seatId: o.id, position: [cx + ox, y, cz + oz], size, rotationY: rot };
+  };
+  const legX = topW / 2 - 0.025;
   return [
-    { kind: "seat_desk", objectId: o.id, seatId: o.id, position: [cx + ddx, HEIGHTS.desk / 2, cz + ddz], size: [w * 0.96, HEIGHTS.desk, deskDepth], rotationY: rot },
-    { kind: "seat_chair", objectId: o.id, seatId: o.id, position: [cx + cdx, HEIGHTS.chair / 2, cz + cdz], size: [chairSize, HEIGHTS.chair, chairSize], rotationY: rot },
+    at(0, deskZ, HEIGHTS.desk - HEIGHTS.deskTop / 2, [topW, HEIGHTS.deskTop, deskDepth], "seat_desk"),
+    at(-legX, deskZ, legH / 2, [0.03, legH, deskDepth * 0.86], "seat_leg"),
+    at(legX, deskZ, legH / 2, [0.03, legH, deskDepth * 0.86], "seat_leg"),
+    at(0, chairZ, 0.015, [chair * 0.82, 0.03, chair * 0.82], "seat_base"),
+    at(0, chairZ, (HEIGHTS.chair - 0.07) / 2, [0.05, HEIGHTS.chair - 0.07, 0.05], "seat_post"),
+    at(0, chairZ, HEIGHTS.chair - 0.035, [chair, 0.07, chair], "seat_chair"),
+    at(0, chairZ + chair / 2 - 0.03, HEIGHTS.chair + backH / 2, [chair * 0.94, backH, 0.05], "seat_back"),
   ];
+}
+
+/**
+ * A parking bay, opening at its front (local top, like a seat's desk side) onto the lane: a pad that
+ * carries the bay's colour, painted lines down both sides and across the back, a wheel stop for a car,
+ * and the vehicle itself, which the view shows only while the bay is taken.
+ */
+function bayParts(o: LayoutObject): Part[] {
+  const w = cmToWorld(o.width);
+  const d = cmToWorld(o.height);
+  const [cx, cz] = boxCentre(o.x, o.y, o.width, o.height);
+  const rot = docRotationToY(o.rotation);
+  const at = (dx: number, dz: number, y: number, size: [number, number, number], kind: PartKind): Part => {
+    const [ox, oz] = rotateOffset(dx, dz, o.rotation);
+    return { kind, objectId: o.id, seatId: o.id, position: [cx + ox, y, cz + oz], size, rotationY: rot };
+  };
+  const line = Math.min(0.1, w * 0.05);
+  const out = [
+    at(0, 0, 0.006, [w - line * 2.4, 0.012, d - line * 2.4], "bay_pad"),
+    at(-w / 2 + line / 2, 0, 0.008, [line, 0.016, d], "bay_line"),
+    at(w / 2 - line / 2, 0, 0.008, [line, 0.016, d], "bay_line"),
+    at(0, d / 2 - line / 2, 0.008, [w, 0.016, line], "bay_line"),
+  ];
+  if (o.properties?.vehicle === "two_wheeler") {
+    const len = Math.min(1.9, d * 0.82);
+    out.push(
+      at(0, 0.05, 0.42, [Math.min(0.32, w * 0.4), 0.56, len], "bike_body"),
+      at(0, -len * 0.38, 0.98, [Math.min(0.72, w * 0.8), 0.05, 0.06], "bike_bar"),
+    );
+  } else {
+    const bw = Math.min(1.8, w * 0.74), bl = Math.min(4.4, d * 0.86);
+    out.push(
+      at(0, d / 2 - 0.55, 0.06, [w * 0.5, 0.12, 0.16], "bay_stop"),
+      at(0, 0, 0.48, [bw, 0.62, bl], "car_body"),
+      at(0, bl * 0.06, 1.02, [bw * 0.86, 0.48, bl * 0.5], "car_cabin"),
+    );
+  }
+  return out;
 }
 
 export function buildScene(doc: LayoutDocument, roomHeightM = HEIGHTS.wall): BuiltScene {
@@ -113,6 +187,25 @@ export function buildScene(doc: LayoutDocument, roomHeightM = HEIGHTS.wall): Bui
         });
         break;
       }
+      case "parking_bay": {
+        parts.push(...bayParts(o));
+        const [cx, cz] = boxCentre(o.x, o.y, o.width, o.height);
+        const vehicle = o.properties?.vehicle === "two_wheeler" ? "two_wheeler" : "car";
+        seats.push({
+          id: o.id,
+          seatNumber: o.seatNumber ?? "",
+          category: o.properties?.category ?? (vehicle === "car" ? "car_bay" : "two_wheeler_bay"),
+          vehicle,
+          centre: [cx, vehicle === "car" ? 1.3 : 1.0, cz],
+        });
+        break;
+      }
+      case "lane":
+        parts.push(box(o, "lane", 0.004));
+        break;
+      case "pillar":
+        parts.push(box(o, "pillar", wallHeight));
+        break;
       case "wall":
         parts.push(box(o, "wall", wallHeight));
         break;
@@ -149,6 +242,7 @@ export function buildScene(doc: LayoutDocument, roomHeightM = HEIGHTS.wall): Bui
   }
   return {
     room: { width: cmToWorld(doc.room.width), depth: cmToWorld(doc.room.height), height: wallHeight },
+    parking: seats.some((s) => s.vehicle),
     parts,
     seats,
     labels,
@@ -183,10 +277,27 @@ export const STATUS_COLORS: Record<SeatStatus, string> = {
 /** Seat colour: availability status wins over category colour; highlight wins over both. */
 export function seatColor(
   seat: Pick<SeatInfo, "id" | "category">,
-  opts: { status?: Record<string, SeatStatus>; categoryColors?: Record<string, string>; highlighted?: Set<string> },
+  opts: { status?: Record<string, SeatStatus>; categoryColors?: Record<string, string>; highlighted?: Set<string>; palette?: Record<SeatStatus, string> },
 ): string {
-  if (opts.highlighted?.has(seat.id)) return STATUS_COLORS.selected;
+  const palette = opts.palette ?? STATUS_COLORS;
+  if (opts.highlighted?.has(seat.id)) return palette.selected;
   const status = opts.status?.[seat.id];
-  if (status) return STATUS_COLORS[status];
+  if (status) return palette[status];
   return (seat.category && opts.categoryColors?.[seat.category]) || "#64748b";
+}
+
+/** The area worth framing: everything but the room's shell, padded, inside the room. The whole room when it is empty. */
+export function focusOf(scene: BuiltScene, pad = 0.8): { cx: number; cz: number; width: number; depth: number } {
+  const { width: W, depth: D } = scene.room;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const p of scene.parts) {
+    if (p.kind === "wall" || p.kind === "window" || p.kind === "door") continue;
+    const r = Math.max(p.size[0], p.size[2]) / 2;
+    x0 = Math.min(x0, p.position[0] - r); x1 = Math.max(x1, p.position[0] + r);
+    z0 = Math.min(z0, p.position[2] - r); z1 = Math.max(z1, p.position[2] + r);
+  }
+  if (!Number.isFinite(x0)) return { cx: W / 2, cz: D / 2, width: W, depth: D };
+  x0 = Math.max(0, x0 - pad); z0 = Math.max(0, z0 - pad);
+  x1 = Math.min(W, x1 + pad); z1 = Math.min(D, z1 + pad);
+  return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, width: x1 - x0, depth: z1 - z0 };
 }
