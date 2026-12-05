@@ -59,6 +59,15 @@ class Facility(OrgCatalogMixin, TimeStampedModel):
         return self.name
 
 
+# Parking bays are seats too: each kind of vehicle is a system seat category, so availability, holds, pricing
+# rules, memberships and check-in all work for bays unchanged. A layout's `parking_bay` objects carry the vehicle,
+# and publishing gives each bay the matching category.
+CAR_BAY = "car_bay"
+TWO_WHEELER_BAY = "two_wheeler_bay"
+VEHICLE_CATEGORY = {"car": CAR_BAY, "two_wheeler": TWO_WHEELER_BAY}
+PARKING_CATEGORY_CODES = frozenset(VEHICLE_CATEGORY.values())
+
+
 class SeatCategory(OrgCatalogMixin, TimeStampedModel):
     organization = models.ForeignKey(
         "organizations.Organization",
@@ -115,6 +124,7 @@ class Room(BranchScopedMixin, SoftDeleteModel):
         EXAM_HALL = "exam_hall", "Examination hall"
         CLASSROOM = "classroom", "Classroom"
         CONFERENCE = "conference", "Conference room"
+        PARKING = "parking", "Parking area"
         OTHER = "other", "Other"
 
     class Unit(models.TextChoices):

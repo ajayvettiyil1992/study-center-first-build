@@ -103,6 +103,8 @@ export interface Booking {
   parent_reference: string | null;
   recurrence: { frequency?: string; count?: number };
   notes: string;
+  /** Set when the booking holds a parking bay. */
+  vehicle_number: string;
   items: BookingItem[];
   actions: { can_pay: boolean; can_cancel: boolean; refund_percent_if_cancelled: number; can_extend: boolean; can_renew: boolean };
   created_at: string;

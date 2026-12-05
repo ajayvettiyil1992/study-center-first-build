@@ -87,7 +87,9 @@ def _booking_subject(booking: Booking, now: datetime) -> Subject:
                    f"{int(early.total_seconds() // 60)} minutes before the start." if upcoming else
                    "This booking has ended.")
     return Subject(Kind.BOOKING, booking, booking.user, booking.branch, item.id if item else booking.id,
-                   f"Booking {booking.reference}", ", ".join(seats),
+                   # a parking booking names the vehicle too, so the gate can match it
+                   f"Booking {booking.reference}",
+                   ", ".join(seats) + (f" · {booking.vehicle_number}" if booking.vehicle_number else ""),
                    item.starts_at - early if item else None, item.ends_at if item else None, item, problem)
 
 

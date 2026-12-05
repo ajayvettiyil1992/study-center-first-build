@@ -107,8 +107,9 @@ function BookingDetail({ id, onClose }: { id: string; onClose: () => void }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-3xl border p-4">
           <div className="text-muted-foreground">Assigned space</div>
-          <div className="mt-1 font-semibold">Seat {Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")}</div>
+          <div className="mt-1 font-semibold">{b.vehicle_number ? "Bay" : "Seat"} {Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")}</div>
           <div className="text-muted-foreground">{Array.from(new Set(b.items.map((i) => `${i.room_name ?? ""} (${i.room_number})`))).join(", ")}</div>
+          {b.vehicle_number ? <div className="mt-1 inline-flex rounded-md border bg-muted px-2 py-0.5 font-mono text-xs font-semibold tracking-wide">{b.vehicle_number}</div> : null}
         </div>
         <div className="rounded-3xl border p-4">
           <div className="text-muted-foreground">Pricing & total</div>
@@ -123,7 +124,7 @@ function BookingDetail({ id, onClose }: { id: string; onClose: () => void }) {
       </div>
       {b.items.length > 1 ? (
         <div className="overflow-hidden rounded-3xl border">
-          {b.items.map((i) => <div key={i.id} className="flex justify-between border-b px-4 py-2.5 last:border-0"><span>Seat {i.seat_number} · {formatRange(i.starts_at, i.ends_at, tz)}</span><span className="font-medium">{formatMoney(Number(i.amount) - Number(i.discount) + Number(i.tax), b.currency)}</span></div>)}
+          {b.items.map((i) => <div key={i.id} className="flex justify-between border-b px-4 py-2.5 last:border-0"><span>{b.vehicle_number ? "Bay" : "Seat"} {i.seat_number} · {formatRange(i.starts_at, i.ends_at, tz)}</span><span className="font-medium">{formatMoney(Number(i.amount) - Number(i.discount) + Number(i.tax), b.currency)}</span></div>)}
         </div>
       ) : null}
       {payments.data?.results.length ? (
@@ -179,6 +180,7 @@ function NewBookingDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   const [quantity, setQuantity] = React.useState(2);
   const [selected, setSelected] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
+  const [vehicle, setVehicle] = React.useState("");
   const [created, setCreated] = React.useState<Booking | null>(null);
   const room = rooms.data?.find((r) => r.id === roomId);
   const layout = useQuery({ queryKey: ["layout", roomId, "staff"], queryFn: () => layoutApi.get(roomId), enabled: !!roomId });
@@ -203,11 +205,13 @@ function NewBookingDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
     if (selected.includes(s.id)) return "selected";
     return s.status === "mine" ? "occupied" : s.status === "event" ? "occupied" : s.status;
   };
+  const parking = room?.category === "parking";
+  const plate = vehicle.trim().replace(/\s+/g, " ").toUpperCase();
   const submit = async () => {
     if (!body) return;
     setBusy(true);
     try {
-      const b = await api.post<Booking>("/bookings/", body);
+      const b = await api.post<Booking>("/bookings/", parking ? { ...body, vehicle_number: plate } : body);
       qc.invalidateQueries({ queryKey: ["bookings"] });
       setCreated(b);
       toast.success(b.status === "confirmed" ? "Booked" : "Booked: seats held until payment is recorded");
@@ -245,11 +249,12 @@ function NewBookingDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
                 {unit === "hour" ? <Field label="Start"><Input type="time" step={1800} value={time} onChange={(e) => setTime(e.target.value)} /></Field> : null}
               </div>
               <p className="text-xs text-muted-foreground">{formatRange(period.start, period.end, tz)} ({tz})</p>
+              {parking ? <Field label="Vehicle number"><Input className="uppercase" placeholder="KL 07 AB 1234" maxLength={20} value={vehicle} onChange={(e) => setVehicle(e.target.value)} /></Field> : null}
               {quote.data ? <QuoteSummary quote={quote.data} /> : quote.error ? <p className="text-sm text-destructive">{quote.error instanceof ApiError ? quote.error.summary : "Could not price"}</p> : null}
-              <Button className="w-full" disabled={!body || busy || !quote.data} onClick={submit}>{busy ? <Loader2 className="animate-spin" /> : null} Create booking</Button>
+              <Button className="w-full" disabled={!body || busy || !quote.data || (parking && !plate)} onClick={submit}>{busy ? <Loader2 className="animate-spin" /> : null} Create booking</Button>
             </div>
             <div className="space-y-2">
-              {!room ? <div className="flex h-[50vh] items-center justify-center rounded-2xl border border-dashed text-sm text-muted-foreground">Choose a designed room to see its seats.</div> : version.data ? (
+              {!room ? <div className="flex h-[50vh] items-center justify-center rounded-2xl border border-dashed text-sm text-muted-foreground">Choose a designed room or parking area to see its seats or bays.</div> : version.data ? (
                 <>
                   <div className={`h-[55vh] rounded-2xl border bg-slate-50 p-2 transition-opacity ${stale ? "pointer-events-none opacity-50" : ""}`} data-testid="seat-map-frame" data-stale={stale ? "true" : "false"} aria-busy={stale}>
                     <SeatMap doc={version.data.document} stateOf={stateOf} onToggle={(oid) => { const s = byKey.get(oid); if (s && !stale) setSelected((c) => (c.includes(s.id) ? c.filter((x) => x !== s.id) : [...c, s.id])); }} />
@@ -307,7 +312,7 @@ export function BookingsPage() {
           { key: "ref", header: "Reference", cell: (b) => <button className="font-mono text-[13px] text-primary hover:underline" onClick={() => setViewing(b.id)}>{b.reference}</button> },
           { key: "customer", header: "Customer", cell: (b) => <div className="flex items-center gap-3"><Avatar name={b.customer.full_name} className="h-9 w-9 text-xs" /><div className="min-w-0"><div className="truncate font-semibold">{b.customer.full_name}</div><div className="truncate text-xs text-muted-foreground">{b.customer.phone || b.customer.email}</div></div></div> },
           { key: "when", header: "When", sortKey: "starts_at", cell: (b) => <span className="whitespace-nowrap">{formatRange(b.starts_at, b.ends_at, b.branch_timezone)}</span> },
-          { key: "seats", header: "Room & seats", cell: (b) => <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{b.items[0]?.room_number ? `${b.items[0].room_number} · ` : ""}{Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")}</span> },
+          { key: "seats", header: "Room & seats", cell: (b) => <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{b.items[0]?.room_number ? `${b.items[0].room_number} · ` : ""}{Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")}{b.vehicle_number ? ` · ${b.vehicle_number}` : ""}</span> },
           { key: "type", header: "Type", cell: (b) => titleCase(b.duration_unit) },
           { key: "total", header: "Total", sortKey: "total", cell: (b) => <span className="font-semibold tabular-nums">{formatMoney(b.total, b.currency)}</span> },
           { key: "status", header: "Status", cell: (b) => <div className="flex flex-col gap-1"><StatusBadge status={b.status} /><StatusBadge status={b.payment_status} /></div> },

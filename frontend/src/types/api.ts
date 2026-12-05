@@ -102,6 +102,7 @@ export type RoomCategory =
   | "exam_hall"
   | "classroom"
   | "conference"
+  | "parking"
   | "other";
 
 export interface Room {

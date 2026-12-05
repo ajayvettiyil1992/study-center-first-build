@@ -59,6 +59,51 @@ export function ObjectShape({ obj, color, selected, problem, zoom }: ShapeProps)
         </Group>
       );
     }
+    case "parking_bay": {
+      // A bay's front (local top) is its open mouth onto the lane; painted lines run down both sides and
+      // across the back, with a wheel stop just inside the back line.
+      const paint = accent ?? "#f8fafc";
+      const line = Math.max(hairline(zoom, 2), Math.min(w, h) * 0.035);
+      const fontSize = Math.max(8, Math.min(w * 0.34, h * 0.16));
+      const bike = obj.properties?.vehicle === "two_wheeler";
+      return (
+        <Group>
+          <Rect width={w} height={h} fill="#cfd4dc" />
+          <Rect x={w * 0.14} y={h * 0.18} width={w * 0.72} height={h * 0.64} cornerRadius={Math.min(w, h) * 0.08} fill={color ?? SEAT_FALLBACK} opacity={0.28} listening={false} />
+          <Line points={[line / 2, 0, line / 2, h - line / 2, w - line / 2, h - line / 2, w - line / 2, 0]} stroke={paint} strokeWidth={line} lineJoin="miter" listening={false} />
+          {bike ? null : <Rect x={w * 0.25} y={h * 0.86} width={w * 0.5} height={h * 0.035} cornerRadius={h * 0.015} fill="#facc15" listening={false} />}
+          {accent ? <Rect width={w} height={h} stroke={accent} strokeWidth={strokeW} listening={false} /> : null}
+          {/* a bay turned to face down the plan keeps its number upright */}
+          <Text text={obj.seatNumber ?? ""} width={w} x={w / 2} offsetX={w / 2} y={h / 2} offsetY={fontSize / 2} rotation={((obj.rotation % 360) + 360) % 360 > 90 && ((obj.rotation % 360) + 360) % 360 < 270 ? 180 : 0}
+            align="center" fontSize={fontSize} fontStyle="bold" fill={problem ? "#dc2626" : "#1e293b"} listening={false} />
+        </Group>
+      );
+    }
+    case "lane": {
+      // Asphalt, with a dashed centre line along its long side and an arrow for the way traffic runs
+      const along = w >= h;
+      const dash = [Math.max(w, h) * 0.04, Math.max(w, h) * 0.03];
+      const a = Math.min(w, h) * 0.18;
+      const cx = w / 2, cy = h / 2;
+      return (
+        <Group>
+          <Rect width={w} height={h} fill="#4b5563" stroke={accent} strokeWidth={accent ? strokeW : 0} />
+          <Line points={along ? [0, cy, w, cy] : [cx, 0, cx, h]} stroke="#fde68a" strokeWidth={Math.min(w, h) * 0.025} dash={dash} listening={false} />
+          <Line
+            points={along ? [cx - a, cy - a * 1.2, cx + a * 0.4, cy - a * 1.2, cx, cy - a * 1.7, cx + a * 0.4, cy - a * 1.2, cx, cy - a * 0.7] : [cx + a * 1.2, cy - a, cx + a * 1.2, cy + a * 0.4, cx + a * 0.7, cy, cx + a * 1.2, cy + a * 0.4, cx + a * 1.7, cy]}
+            stroke="#e5e7eb" strokeWidth={Math.min(w, h) * 0.03} lineCap="round" lineJoin="round" listening={false}
+          />
+        </Group>
+      );
+    }
+    case "pillar":
+      return (
+        <Group>
+          <Rect width={w} height={h} fill="#9ca3af" stroke={accent ?? "#4b5563"} strokeWidth={strokeW} />
+          <Line points={[0, 0, w, h]} stroke="#4b5563" strokeWidth={hairline(zoom)} listening={false} />
+          <Line points={[w, 0, 0, h]} stroke="#4b5563" strokeWidth={hairline(zoom)} listening={false} />
+        </Group>
+      );
     case "desk":
       return <Rect width={w} height={h} cornerRadius={4} fill="#e7d3b5" stroke={accent ?? "#a8865c"} strokeWidth={strokeW} />;
     case "chair":

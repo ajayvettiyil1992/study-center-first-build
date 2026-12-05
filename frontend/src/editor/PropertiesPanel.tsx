@@ -22,7 +22,7 @@ import { TYPE_LABEL } from "./catalog";
 import { fromDisplay, normaliseRotation, toDisplay, type DisplayUnit } from "./geometry";
 import { findProblems } from "./operations";
 import { selectSelectedObjects, useEditor } from "./store";
-import type { LayoutObject } from "./types";
+import { BAY_CATEGORY, PARKING_CATEGORIES, isBay, isBookable, vehicleOf, type LayoutObject, type Vehicle } from "./types";
 
 /** Numeric input that commits on blur/Enter (one undo step per edit, not per keystroke). */
 function NumberField({ label, value, onCommit, step = 1, suffix }: { label: string; value: number; onCommit: (v: number) => void; step?: number; suffix?: string }) {
@@ -83,7 +83,9 @@ function Geometry({ obj, unit }: { obj: LayoutObject; unit: DisplayUnit }) {
   );
 }
 
-export function PropertiesPanel({ categories, zones = [] }: { categories: SeatCategory[]; zones?: { code: string; name: string }[] }) {
+export function PropertiesPanel({ categories: allCategories, zones = [], mode = "seats" }: { categories: SeatCategory[]; zones?: { code: string; name: string }[]; mode?: "seats" | "parking" }) {
+  // the bay categories follow the vehicle; a seat chooses only among the seat ones
+  const categories = React.useMemo(() => allCategories.filter((c) => !PARKING_CATEGORIES.has(c.code)), [allCategories]);
   // useShallow: the selector builds a new array each call; compare by element identity to avoid render loops.
   const selected = useEditor(useShallow(selectSelectedObjects));
   const unit = useEditor((s) => s.unit);
@@ -93,6 +95,7 @@ export function PropertiesPanel({ categories, zones = [] }: { categories: SeatCa
 
   if (!selected.length) {
     const seats = doc.objects.filter((o) => o.type === "seat");
+    const bays = doc.objects.filter(isBay);
     return (
       <aside className="w-64 shrink-0 space-y-4 overflow-y-auto border-l bg-background p-4 text-sm">
         <h3 className="font-semibold">Room</h3>
@@ -110,8 +113,18 @@ export function PropertiesPanel({ categories, zones = [] }: { categories: SeatCa
         </div>
         <dl className="grid grid-cols-2 gap-y-1 rounded-md bg-muted/50 p-3 text-xs">
           <dt className="text-muted-foreground">Objects</dt><dd className="text-right">{doc.objects.length}</dd>
-          <dt className="text-muted-foreground">Seats</dt><dd className="text-right">{seats.length}</dd>
-          <dt className="text-muted-foreground">Power sockets</dt><dd className="text-right">{seats.filter((s) => s.properties?.hasPowerSocket).length}</dd>
+          {mode === "parking" || bays.length ? (
+            <>
+              <dt className="text-muted-foreground">Car bays</dt><dd className="text-right">{bays.filter((b) => vehicleOf(b) === "car").length}</dd>
+              <dt className="text-muted-foreground">Two-wheeler bays</dt><dd className="text-right">{bays.filter((b) => vehicleOf(b) === "two_wheeler").length}</dd>
+            </>
+          ) : null}
+          {mode === "seats" || seats.length ? (
+            <>
+              <dt className="text-muted-foreground">Seats</dt><dd className="text-right">{seats.length}</dd>
+              <dt className="text-muted-foreground">Power sockets</dt><dd className="text-right">{seats.filter((s) => s.properties?.hasPowerSocket).length}</dd>
+            </>
+          ) : null}
           <dt className="text-muted-foreground">Problems</dt><dd className={`text-right ${problems.duplicateIds.size + problems.outsideIds.size ? "font-semibold text-destructive" : ""}`}>{problems.duplicateIds.size + problems.outsideIds.size}</dd>
         </dl>
         <p className="text-xs text-muted-foreground">Select an object to edit it. Drag on empty space to select several.</p>
@@ -121,6 +134,7 @@ export function PropertiesPanel({ categories, zones = [] }: { categories: SeatCa
 
   const single = selected.length === 1 ? selected[0] : null;
   const seats = selected.filter((o) => o.type === "seat");
+  const bays = selected.filter(isBay);
   const anyLocked = selected.some((o) => o.locked);
   const grouped = selected.some((o) => o.groupId);
 
@@ -136,15 +150,15 @@ export function PropertiesPanel({ categories, zones = [] }: { categories: SeatCa
 
       {single ? <Geometry obj={single} unit={unit} /> : null}
 
-      {single?.type === "seat" ? (
+      {single && isBookable(single) ? (
         <TextField
-          label="Seat number"
+          label={isBay(single) ? "Bay number" : "Seat number"}
           value={single.seatNumber ?? ""}
           onCommit={(v) => st.updateObject(single.id, { seatNumber: v.slice(0, 20) })}
-          invalid={problems.duplicateIds.has(single.id) ? "Duplicate seat number in this room" : undefined}
+          invalid={problems.duplicateIds.has(single.id) ? "This number is already used in this room" : undefined}
         />
       ) : null}
-      {single && single.type !== "seat" ? (
+      {single && !isBookable(single) ? (
         <TextField label="Label" value={single.label ?? ""} onCommit={(v) => st.updateObject(single.id, { label: v.slice(0, 100) })} />
       ) : null}
       {single?.type === "door" ? (
@@ -160,6 +174,26 @@ export function PropertiesPanel({ categories, zones = [] }: { categories: SeatCa
       ) : null}
       {single?.type === "label" ? (
         <NumberField label="Font size" suffix="cm" value={single.properties?.fontSize ?? 24} onCommit={(v) => v >= 4 && v <= 400 && st.updateObject(single.id, { properties: { ...single.properties, fontSize: v } })} />
+      ) : null}
+
+      {bays.length ? (
+        <div className="space-y-3 rounded-md border p-3">
+          <p className="text-xs font-medium">{bays.length > 1 ? `${bays.length} bays` : "Bay"}</p>
+          <div className="space-y-1">
+            <Label className="text-[11px] text-muted-foreground">Vehicle</Label>
+            <Select className="h-8 text-xs" aria-label="Vehicle"
+              value={bays.every((b) => vehicleOf(b) === vehicleOf(bays[0])) ? vehicleOf(bays[0]) : ""}
+              onChange={(e) => {
+                const vehicle = e.target.value as Vehicle;
+                st.updateSelected((o) => (isBay(o) ? { properties: { ...o.properties, vehicle, category: BAY_CATEGORY[vehicle] } } : {}));
+              }}>
+              <option value="" disabled>Mixed</option>
+              <option value="car">Car</option>
+              <option value="two_wheeler">Two-wheeler</option>
+            </Select>
+          </div>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">The bay opens on its top edge; turn it so that edge faces the lane. Its price comes from the pricing rules for its vehicle.</p>
+        </div>
       ) : null}
 
       {seats.length ? (

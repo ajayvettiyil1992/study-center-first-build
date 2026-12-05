@@ -8,7 +8,7 @@ import { findProblems, moveObjects, nextSeatNumber } from "./operations";
 import { Rulers, RULER } from "./Rulers";
 import { ObjectShape } from "./Shapes";
 import { useEditor } from "./store";
-import type { LayoutObject } from "./types";
+import { numberPrefix, type LayoutObject } from "./types";
 
 export const DND_MIME = "application/x-layout-item";
 
@@ -249,7 +249,7 @@ export function EditorCanvas({ categoryColors, readOnly = false, highlightIds }:
     const rect = (stageRef.current?.container() ?? containerRef.current!).getBoundingClientRect();
     let p = toWorld({ x: e.clientX - rect.left, y: e.clientY - rect.top });
     if (snapOn) p = { x: snap(p.x - item.width / 2, gridSize) + item.width / 2, y: snap(p.y - item.height / 2, gridSize) + item.height / 2 };
-    addObjects([createFromCatalog(item, p.x, p.y, nextSeatNumber(doc.objects))]);
+    addObjects([createFromCatalog(item, p.x, p.y, nextSeatNumber(doc.objects, numberPrefix(item)))]);
   };
 
   const cursor = panning ? "grab" : tool === "wall" || tool === "partition" ? "crosshair" : "default";

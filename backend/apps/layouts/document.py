@@ -23,7 +23,27 @@ MAX_OBJECTS = 3000
 
 OBJECT_TYPES = [
     "seat", "desk", "chair", "table", "round_table", "wall", "door", "window", "partition", "cabinet", "label",
+    "parking_bay", "lane", "pillar",
 ]
+# Objects that become bookable `Seat` rows when a layout is published. A parking bay is booked exactly like a
+# seat; its vehicle (car or two-wheeler) picks its seat category.
+BOOKABLE_TYPES = frozenset({"seat", "parking_bay"})
+VEHICLES = ("car", "two_wheeler")
+
+
+def is_bookable(obj: dict) -> bool:
+    return obj.get("type") in BOOKABLE_TYPES
+
+
+def default_category(obj: dict) -> str:
+    """The seat category code an object books as when it does not name one."""
+    if obj.get("type") == "parking_bay":
+        return {"car": "car_bay", "two_wheeler": "two_wheeler_bay"}[obj.get("properties", {}).get("vehicle", "car")]
+    return "standard"
+
+
+def category_of(obj: dict) -> str:
+    return obj.get("properties", {}).get("category") or default_category(obj)
 STRUCTURAL_TYPES = {"wall", "door", "window", "partition"}
 
 _num = {"type": "number"}
@@ -81,10 +101,12 @@ SCHEMA = {
                         "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
                         "swing": {"enum": ["left", "right", "none"]},
                         "fontSize": {"type": "number", "minimum": 4, "maximum": 400},
+                        "vehicle": {"enum": list(VEHICLES)},
                     },
                 },
             },
-            "allOf": [{"if": {"properties": {"type": {"const": "seat"}}}, "then": {"required": ["seatNumber"]}}],
+            "allOf": [{"if": {"properties": {"type": {"enum": sorted(BOOKABLE_TYPES)}}},
+                       "then": {"required": ["seatNumber"]}}],
         }
     },
 }
@@ -154,7 +176,7 @@ def validate_structure(doc) -> ValidationReport:
     numbers: dict[str, list[str]] = {}
     for obj in doc["objects"]:
         seen_ids[obj["id"]] = seen_ids.get(obj["id"], 0) + 1
-        if obj["type"] == "seat":
+        if is_bookable(obj):
             numbers.setdefault(obj["seatNumber"].upper(), []).append(obj["id"])
     dup_ids = [i for i, n in seen_ids.items() if n > 1]
     if dup_ids:
@@ -165,7 +187,7 @@ def validate_structure(doc) -> ValidationReport:
 
     report.stats = {
         "objects": len(doc["objects"]),
-        "seats": sum(1 for o in doc["objects"] if o["type"] == "seat"),
+        "seats": sum(1 for o in doc["objects"] if is_bookable(o)),
     }
     return report
 
@@ -194,14 +216,14 @@ def validate_for_publish(doc, *, category_codes: set[str], zone_codes: set[str],
         return report
     rw, rh = doc["room"]["width"], doc["room"]["height"]
     outside, unknown_cat, unknown_zone = [], [], []
-    seats = [o for o in doc["objects"] if o["type"] == "seat"]
+    seats = [o for o in doc["objects"] if is_bookable(o)]
     for obj in doc["objects"]:
         cx, cy = center(obj)
         if not (0 <= cx <= rw and 0 <= cy <= rh):
             outside.append(obj["id"])
-        if obj["type"] == "seat":
+        if is_bookable(obj):
             props = obj.get("properties", {})
-            if props.get("category", "standard") not in category_codes:
+            if category_of(obj) not in category_codes:
                 unknown_cat.append(obj["id"])
             if props.get("zone") and props["zone"] not in zone_codes:
                 unknown_zone.append(obj["id"])

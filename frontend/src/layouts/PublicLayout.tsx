@@ -88,6 +88,7 @@ export function PublicLayout() {
           </Link>
           <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Main">
             {LINKS.map((l) => <NavLink key={l.to} to={l.to} className={navClass}>{l.label}</NavLink>)}
+            {status === "authenticated" ? <NavLink to="/account" className={navClass}>My account</NavLink> : null}
           </nav>
           <div className="flex-1" />
           {status === "authenticated" ? (
@@ -109,6 +110,7 @@ export function PublicLayout() {
           <div className="border-t bg-background md:hidden">
             <nav className="container flex flex-col gap-1 py-3" aria-label="Mobile">
               {LINKS.map((l) => <NavLink key={l.to} to={l.to} className={navClass}>{l.label}</NavLink>)}
+              {status === "authenticated" ? <NavLink to="/account" className={navClass}>My account</NavLink> : null}
               {status !== "authenticated" ? (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Button variant="outline" asChild><Link to="/login">Sign in</Link></Button>

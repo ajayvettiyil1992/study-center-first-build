@@ -1,11 +1,12 @@
 import type * as React from "react";
-import { Bell, Bookmark, CalendarDays, CreditCard, LayoutDashboard, User, UserSquare2 } from "lucide-react";
+import { Bell, Bookmark, CalendarDays, CalendarPlus, CreditCard, LayoutDashboard, User, UserSquare2 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useUnreadCount } from "@/features/account/NotificationBell";
 import { cn } from "@/utils/cn";
 
 const ITEMS = [
   { to: "/account", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/account/book", label: "New booking", icon: CalendarPlus },
   { to: "/account/bookings", label: "My bookings", icon: Bookmark },
   { to: "/account/memberships", label: "Memberships", icon: UserSquare2 },
   { to: "/account/events", label: "My events", icon: CalendarDays },

@@ -21,7 +21,9 @@ from apps.core.domain_events import emit
 from apps.layouts import hooks as layout_hooks
 from apps.pricing import services as pricing
 from apps.pricing.models import PromoCode
-from apps.spaces.models import Room, Seat
+import re
+
+from apps.spaces.models import PARKING_CATEGORY_CODES, Room, Seat
 
 from .models import Booking, BookingItem, BookingStatusHistory
 from .policy import Schedule, ScheduleError, build_schedule, policy_for, refund_percent_for_cancellation
@@ -118,10 +120,19 @@ def build_quote(*, customer, seats: list[Seat], schedule: Schedule, branch: Bran
         raise BookingError(str(exc), exc.field) from exc
 
 
+def needs_vehicle(seats: list[Seat]) -> bool:
+    return any(s.category.code in PARKING_CATEGORY_CODES for s in seats)
+
+
+def clean_vehicle_number(value: str | None) -> str:
+    """Registrations are kept upper-case with single spaces ("KL 07 AB 1234"), so staff can match them at the gate."""
+    return re.sub(r"\s+", " ", (value or "").strip().upper())[:20]
+
+
 @transaction.atomic
 def create_booking(*, customer, seats: list[Seat], schedule: Schedule, branch: Branch, promo_code: str | None = None,
                    created_by=None, notes: str = "", parent: Booking | None = None, relation: str = "",
-                   recurrence: dict | None = None) -> Booking:
+                   recurrence: dict | None = None, vehicle_number: str = "") -> Booking:
     if promo_code:
         # Serialise redemptions of one code so usage limits hold under concurrency.
         list(PromoCode.objects.select_for_update().filter(organization_id=branch.organization_id,
@@ -130,6 +141,9 @@ def create_booking(*, customer, seats: list[Seat], schedule: Schedule, branch: B
 
     if not may_transact_with(customer, branch.organization_id):
         raise BookingError("This customer account belongs to another organization.", "customer")
+    vehicle_number = clean_vehicle_number(vehicle_number)
+    if needs_vehicle(seats) and not vehicle_number:
+        raise BookingError("Add the vehicle number for the parking bay.", "vehicle_number", code="required")
     q = build_quote(customer=customer, seats=seats, schedule=schedule, branch=branch, promo_code=promo_code)
     now = timezone.now()
     free = q.total <= 0
@@ -144,6 +158,7 @@ def create_booking(*, customer, seats: list[Seat], schedule: Schedule, branch: B
         subtotal=q.subtotal, discount_total=q.discount, tax_total=q.tax, total=q.total, currency=q.currency,
         promo_code=q.promo, hold_expires_at=hold_until, confirmed_at=now if free else None,
         parent=parent, relation=relation, recurrence=recurrence or {}, notes=notes[:500], quote_snapshot=q.as_dict(),
+        vehicle_number=vehicle_number,
     )
     try:
         allocations = availability.claim(
@@ -263,7 +278,7 @@ def extend_booking(booking: Booking, *, quantity: int, actor, promo_code: str | 
     schedule = make_schedule(booking.branch, {"start": booking.ends_at, "duration_unit": unit, "quantity": quantity})
     return create_booking(customer=booking.user, seats=_seats(booking), schedule=schedule, branch=booking.branch,
                           promo_code=promo_code, created_by=actor, parent=booking,
-                          relation=Booking.Relation.EXTENSION)
+                          relation=Booking.Relation.EXTENSION, vehicle_number=booking.vehicle_number)
 
 
 def renew_booking(booking: Booking, *, actor, promo_code: str | None = None) -> Booking:
@@ -276,7 +291,8 @@ def renew_booking(booking: Booking, *, actor, promo_code: str | None = None) -> 
     schedule = make_schedule(booking.branch, {"start": start, "duration_unit": booking.duration_unit,
                                               "quantity": booking.quantity})
     return create_booking(customer=booking.user, seats=_seats(booking), schedule=schedule, branch=booking.branch,
-                          promo_code=promo_code, created_by=actor, parent=booking, relation=Booking.Relation.RENEWAL)
+                          promo_code=promo_code, created_by=actor, parent=booking, relation=Booking.Relation.RENEWAL,
+                          vehicle_number=booking.vehicle_number)
 
 
 # ── periodic jobs ────────────────────────────────────────────────────────

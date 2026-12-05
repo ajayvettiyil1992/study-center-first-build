@@ -2,7 +2,7 @@
 import { seatLabel, type Scheme } from "@/features/spaces/numbering";
 import { newId } from "./catalog";
 import { aabb, center, normaliseRotation, round2, unionBox, type Box } from "./geometry";
-import type { LayoutDocument, LayoutObject, ObjectProperties } from "./types";
+import { isBookable, numberPrefix, type LayoutDocument, type LayoutObject, type ObjectProperties } from "./types";
 
 export type Align = "left" | "center-x" | "right" | "top" | "center-y" | "bottom";
 
@@ -54,7 +54,7 @@ export function distributeObjects(objects: LayoutObject[], ids: Set<string>, axi
 
 /** Next free seat number like "S01", "S02"… that doesn't clash with existing numbers. */
 export function nextSeatNumber(objects: LayoutObject[], prefix = "S"): string {
-  const used = new Set(objects.filter((o) => o.type === "seat").map((o) => o.seatNumber?.toUpperCase()));
+  const used = new Set(objects.filter((o) => isBookable(o)).map((o) => o.seatNumber?.toUpperCase()));
   for (let i = 1; i < 100000; i++) {
     const candidate = `${prefix}${String(i).padStart(2, "0")}`;
     if (!used.has(candidate.toUpperCase())) return candidate;
@@ -80,7 +80,7 @@ export function duplicateObjects(objects: LayoutObject[], source: LayoutObject[]
       if (!groupMap.has(o.groupId)) groupMap.set(o.groupId, newId("label").replace("label", "group"));
       copy.groupId = groupMap.get(o.groupId);
     }
-    if (o.type === "seat") copy.seatNumber = nextSeatNumber(all);
+    if (isBookable(o)) copy.seatNumber = nextSeatNumber(all, numberPrefix(o));
     all = [...all, copy];
     copies.push(copy);
   }
@@ -120,6 +120,8 @@ export interface GridSpec {
   startRow: number;
   rotation: number;
   properties: ObjectProperties;
+  /** What each cell holds: a study seat (the default) or a parking bay. */
+  type?: "seat" | "parking_bay";
 }
 
 export function generateSeatGrid(spec: GridSpec): LayoutObject[] {
@@ -128,8 +130,8 @@ export function generateSeatGrid(spec: GridSpec): LayoutObject[] {
   for (let r = 0; r < spec.rows; r++) {
     for (let c = 0; c < spec.columns; c++) {
       out.push({
-        id: newId("seat"),
-        type: "seat",
+        id: newId(spec.type ?? "seat"),
+        type: spec.type ?? "seat",
         seatNumber: seatLabel(pattern, r, c, spec.columns),
         x: round2(spec.originX + c * (spec.seatWidth + spec.spacingX)),
         y: round2(spec.originY + r * (spec.seatHeight + spec.spacingY)),
@@ -153,7 +155,7 @@ export function renumberSeats(
   pattern: { scheme: Scheme; prefix: string; padding: number; start: number; startRow: number },
   rowTolerance = 30,
 ) {
-  const seats = objects.filter((o) => o.type === "seat" && ids.has(o.id)).map((o) => ({ o, c: center(o) }));
+  const seats = objects.filter((o) => isBookable(o) && ids.has(o.id)).map((o) => ({ o, c: center(o) }));
   seats.sort((a, b) => a.c.y - b.c.y);
   const rows: (typeof seats)[] = [];
   for (const s of seats) {
@@ -174,7 +176,7 @@ export function renumberSeats(
 export function findProblems(doc: LayoutDocument): { duplicateIds: Set<string>; outsideIds: Set<string> } {
   const byNumber = new Map<string, string[]>();
   for (const o of doc.objects) {
-    if (o.type !== "seat" || !o.seatNumber) continue;
+    if (!isBookable(o) || !o.seatNumber) continue;
     const key = o.seatNumber.toUpperCase();
     byNumber.set(key, [...(byNumber.get(key) ?? []), o.id]);
   }

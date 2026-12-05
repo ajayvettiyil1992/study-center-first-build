@@ -29,7 +29,7 @@ import { LazyRoom3D } from "@/three/LazyRoom3D";
 import { cn } from "@/utils/cn";
 import { EditorCanvas } from "./Canvas";
 import { GridGeneratorDialog, RenumberDialog } from "./GeneratorDialogs";
-import { LeftSidebar } from "./LeftSidebar";
+import { LeftSidebar, type EditorMode } from "./LeftSidebar";
 import { PropertiesPanel } from "./PropertiesPanel";
 import { useEditor } from "./store";
 import type { LayoutDocument } from "./types";
@@ -48,6 +48,8 @@ export interface EditorShellProps {
   templatesPanel?: React.ReactNode;
   status?: React.ReactNode;
   highlightIds?: Set<string>;
+  /** "parking" lays out a parking area: bays, lanes and pillars in place of seats and furniture. */
+  mode?: EditorMode;
 }
 
 function ToolButton({ label, onClick, disabled, active, children }: { label: string; onClick?: () => void; disabled?: boolean; active?: boolean; children: React.ReactNode }) {
@@ -70,7 +72,7 @@ function ToolButton({ label, onClick, disabled, active, children }: { label: str
 const isTyping = (e: KeyboardEvent) => !!(e.target as HTMLElement).closest("input,textarea,select,[contenteditable=true]");
 
 export function EditorShell(props: EditorShellProps) {
-  const { title, subtitle, backTo, categories, zones, onSave, saveLabel = "Save", actions, templatesPanel, status, highlightIds } = props;
+  const { title, subtitle, backTo, categories, zones, onSave, saveLabel = "Save", actions, templatesPanel, status, highlightIds, mode = "seats" } = props;
   const dirty = useEditor((s) => s.dirty);
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
@@ -189,8 +191,8 @@ export function EditorShell(props: EditorShellProps) {
         <ToolButton label="Snap to grid" active={snapOn} onClick={st.toggleSnap}><Magnet /></ToolButton>
         <ToolButton label="Show grid" active={showGrid} onClick={st.toggleGrid}><Grid2x2 /></ToolButton>
         <div className="mx-1 h-6 w-px bg-border" />
-        <Button variant="ghost" size="sm" className="h-8" onClick={() => setGridOpen(true)}><Grid3x3 /> Rows &amp; columns</Button>
-        <Button variant="ghost" size="sm" className="h-8" onClick={() => setRenumberOpen(true)}><ListOrdered /> Number seats</Button>
+        <Button variant="ghost" size="sm" className="h-8" onClick={() => setGridOpen(true)}><Grid3x3 /> {mode === "parking" ? "Rows of bays" : <>Rows &amp; columns</>}</Button>
+        <Button variant="ghost" size="sm" className="h-8" onClick={() => setRenumberOpen(true)}><ListOrdered /> {mode === "parking" ? "Number bays" : "Number seats"}</Button>
         <div className="flex-1" />
         <Button variant="ghost" size="sm" className="h-8" onClick={() => setThreeDOpen(true)} title="Preview the current drawing in 3D">
           <Box /> 3D
@@ -198,13 +200,13 @@ export function EditorShell(props: EditorShellProps) {
         {actions}
       </header>
       <div className="flex min-h-0 flex-1">
-        <LeftSidebar templatesPanel={templatesPanel} />
+        <LeftSidebar templatesPanel={templatesPanel} mode={mode} />
         <main className="min-w-0 flex-1">
           <EditorCanvas categoryColors={categoryColors} highlightIds={highlightIds} />
         </main>
-        <PropertiesPanel categories={categories} zones={zones} />
+        <PropertiesPanel categories={categories} zones={zones} mode={mode} />
       </div>
-      <GridGeneratorDialog open={gridOpen} onOpenChange={setGridOpen} categories={categories} />
+      <GridGeneratorDialog open={gridOpen} onOpenChange={setGridOpen} categories={categories} mode={mode} />
       <RenumberDialog open={renumberOpen} onOpenChange={setRenumberOpen} />
       <Dialog open={threeDOpen} onOpenChange={setThreeDOpen}>
         <DialogContent size="xl" className="max-w-[min(1200px,calc(100vw-2rem))]">

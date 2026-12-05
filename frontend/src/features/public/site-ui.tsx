@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import type { PublicBranch } from "@/types/api";
 import { cn } from "@/utils/cn";
+import { useVenueBase } from "./venue-base";
 
 export function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
@@ -66,9 +67,10 @@ export function SeatPattern({ className }: { className?: string }) {
 }
 
 export function BranchCard({ b }: { b: PublicBranch }) {
+  const base = useVenueBase();
   const place = [b.city, b.state].filter(Boolean).join(", ");
   return (
-    <Link to={`/centers/${b.id}`} className="group block h-full min-w-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link to={`${base}/${b.id}`} className="group block h-full min-w-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <article className="flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-tier1 transition-[transform,box-shadow] duration-200 group-hover:-translate-y-0.5 group-hover:shadow-tier2">
         <CoverArt name={b.name} className="h-36">
           <span className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-xl bg-white/90 text-sm font-semibold text-primary shadow-sm">{initials(b.name)}</span>

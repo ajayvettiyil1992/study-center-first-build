@@ -1,8 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight, Box, Building2, CalendarCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, Grid3x3, Mail,
-  MapPin, Phone, QrCode, Search, Ticket, Users,
-} from "lucide-react";
+import { ArrowRight, Box, Building2, CalendarCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, Grid3x3, Mail, MapPin, Phone, QrCode, Search, SquareParking, Ticket, Users } from "lucide-react";
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/components/data-table";
@@ -24,6 +21,8 @@ import { Hairline } from "@/components/hairline/Hairline";
 import { HairlineBackdrop } from "@/components/hairline/HairlineBackdrop";
 import { STEP_ART, usePlayOnce } from "./StepArt";
 import { BranchCard, CoverArt, initials, PageHero, SectionHeading } from "./site-ui";
+import { FROM_ACCOUNT, useInAccount, useVenueBase } from "./venue-base";
+import { AccountHeading } from "@/layouts/AccountLayout";
 
 function usePublicBranches(search = "") {
   return useQuery({
@@ -213,16 +212,27 @@ export function CentersPage() {
   const all = branches.data?.results ?? [];
   const cities = Array.from(new Set(all.map((b) => b.city).filter(Boolean))).sort();
   const shown = city ? all.filter((b) => b.city === city) : all;
+  const inAccount = useInAccount();
+  const searchBox = (
+    <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border bg-card p-2 shadow-tier1">
+      <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" />
+      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or city" aria-label="Search venues"
+        className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+    </div>
+  );
   return (
     <>
-      <PageHero eyebrow="Venues" title="Find a place and the exact spot in it" text="Search by name or city, then pick a seat, a desk or a bay on the live floor plan.">
-        <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border bg-card p-2 shadow-tier1">
-          <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="City or center…" aria-label="Search"
-            className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+      {inAccount ? (
+        <div className="space-y-4">
+          <AccountHeading title="New booking" description="Pick a venue, then your seat, desk or spot on its floor plan." />
+          {searchBox}
         </div>
-      </PageHero>
-      <div className="container py-10">
+      ) : (
+        <PageHero eyebrow="Venues" title="Find a place and the exact spot in it" text="Search by name or city, then pick a seat, a desk or a bay on the live floor plan.">
+          {searchBox}
+        </PageHero>
+      )}
+      <div className={inAccount ? "py-6" : "container py-10"}>
         <div className="mb-6 flex flex-wrap items-center gap-2">
           {cities.length > 1 ? (
             <>
@@ -232,7 +242,7 @@ export function CentersPage() {
               ))}
             </>
           ) : null}
-          <span className="ml-auto text-sm text-muted-foreground">{branches.isLoading ? "Loading…" : `${shown.length} center${shown.length === 1 ? "" : "s"}`}</span>
+          <span className="ml-auto text-sm text-muted-foreground">{branches.isLoading ? "Loading…" : `${shown.length} venue${shown.length === 1 ? "" : "s"}`}</span>
         </div>
         <BranchGrid data={shown} loading={branches.isLoading} />
       </div>
@@ -242,7 +252,7 @@ export function CentersPage() {
 
 // ── branch detail ────────────────────────────────────────────────────────
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const ROOM_ICON: Record<string, typeof DoorOpen> = { group_study: Users, conference: Users, exam_hall: Ticket, classroom: Building2 };
+const ROOM_ICON: Record<string, typeof DoorOpen> = { group_study: Users, conference: Users, exam_hall: Ticket, classroom: Building2, parking: SquareParking };
 
 /** Weekday (0 = Monday) and "HH:MM" right now in the center's timezone. */
 function nowIn(tz: string): { weekday: number; time: string } {
@@ -264,26 +274,28 @@ function openState(hours: OperatingHours[] | undefined, tz: string): { open: boo
 }
 
 function RoomCard({ r, branchId }: { r: PublicRoom; branchId: string }) {
+  const inAccount = useInAccount();
   const Icon = ROOM_ICON[r.category] ?? DoorOpen;
+  const parking = r.category === "parking";
   return (
     <article className="flex flex-col rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
         <div className="min-w-0">
           <h3 className="font-semibold leading-tight">{r.name}</h3>
-          <p className="text-sm text-muted-foreground">Room {r.number} · {titleCase(r.category)}</p>
+          <p className="text-sm text-muted-foreground">{parking ? "Area" : "Room"} {r.number} · {parking ? "Parking" : titleCase(r.category)}</p>
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2 text-xs">
-        <span className="rounded-full bg-muted px-2.5 py-1">{r.seat_count} seats</span>
+        <span className="rounded-full bg-muted px-2.5 py-1">{r.seat_count} {parking ? "bays" : "seats"}</span>
         <span className="rounded-full bg-muted px-2.5 py-1">{Number(r.length)} × {Number(r.width)} {r.unit}</span>
         {r.facilities.slice(0, 2).map((f) => <span key={f.id} className="rounded-full bg-muted px-2.5 py-1">{f.name}</span>)}
       </div>
       <div className="mt-5">
         {r.has_seat_map ? (
-          <Button className="w-full rounded-xl" asChild><Link to={`/centers/${branchId}/rooms/${r.id}`}>Book a seat <ArrowRight /></Link></Button>
+          <Button className="w-full rounded-xl" asChild><Link to={`/centers/${branchId}/rooms/${r.id}`} state={inAccount ? FROM_ACCOUNT : undefined}>{parking ? "Book a bay" : "Book a seat"} <ArrowRight /></Link></Button>
         ) : (
-          <p className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">Seat map not published yet. Contact the center to book.</p>
+          <p className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">{parking ? "Parking plan" : "Seat map"} not published yet. Contact the center to book.</p>
         )}
       </div>
     </article>
@@ -292,25 +304,31 @@ function RoomCard({ r, branchId }: { r: PublicRoom; branchId: string }) {
 
 export function BranchDetailPage() {
   const { id } = useParams();
+  const base = useVenueBase();
+  const inAccount = useInAccount();
+  // inside the account area the page sits in the account layout's column, which already has the page's edges
+  const wrap = inAccount ? "" : "container";
   const { data: b, isLoading, error } = useQuery({
     queryKey: ["public-branch", id],
     queryFn: () => api.get<PublicBranch>(`/public/branches/${id}/`, undefined, false),
     enabled: !!id,
   });
-  if (isLoading) return <div className="container space-y-6 py-10"><Skeleton className="h-56 rounded-3xl" /><Skeleton className="h-64 rounded-2xl" /></div>;
-  if (error || !b) return <div className="container py-16"><div className="rounded-2xl border bg-card"><EmptyState title="Venue not found" description="It may have been unpublished." /></div></div>;
+  if (isLoading) return <div className={cn(wrap, "space-y-6 py-10")}><Skeleton className="h-56 rounded-3xl" /><Skeleton className="h-64 rounded-2xl" /></div>;
+  if (error || !b) return <div className={cn(wrap, "py-16")}><div className="rounded-2xl border bg-card"><EmptyState title="Venue not found" description="It may have been unpublished." /></div></div>;
   const address = [b.address_line1, b.address_line2, b.city, b.state, b.postal_code].filter(Boolean).join(", ");
   const state = openState(b.operating_hours, b.timezone);
   const today = nowIn(b.timezone).weekday;
   const roomCount = b.floors?.reduce((n, f) => n + f.rooms.length, 0) ?? 0;
-  const seatCount = b.floors?.reduce((n, f) => n + f.rooms.reduce((m, r) => m + r.seat_count, 0), 0) ?? 0;
+  const rooms = b.floors?.flatMap((f) => f.rooms) ?? [];
+  const seatCount = rooms.filter((r) => r.category !== "parking").reduce((m, r) => m + r.seat_count, 0);
+  const bayCount = rooms.filter((r) => r.category === "parking").reduce((m, r) => m + r.seat_count, 0);
 
   return (
     <div className="pb-16">
-      <div className="container pt-6">
-        <Link to="/centers" className="text-sm text-muted-foreground hover:text-foreground">← All venues</Link>
+      <div className={cn(wrap, !inAccount && "pt-6")}>
+        <Link to={base} className="text-sm text-muted-foreground hover:text-foreground">← All venues</Link>
       </div>
-      <div className="container mt-4">
+      <div className={cn(wrap, "mt-4")}>
         <CoverArt name={b.name} className="rounded-3xl px-6 py-10 text-white shadow-tier2 sm:px-10 sm:py-14">
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end">
             <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white text-xl font-medium text-primary shadow-lg">{initials(b.name)}</span>
@@ -327,7 +345,7 @@ export function BranchDetailPage() {
         </CoverArt>
       </div>
 
-      <div className="container mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
+      <div className={cn(wrap, "mt-8 grid grid-cols-1 gap-8", inAccount ? "xl:grid-cols-[1fr_300px]" : "lg:grid-cols-[1fr_340px]")}>
         <div className="min-w-0 space-y-10">
           {b.description || b.facilities.length ? (
             <section className="space-y-4">
@@ -348,7 +366,7 @@ export function BranchDetailPage() {
           <section className="space-y-5">
             <div className="flex items-end justify-between">
               <h2 className="text-2xl font-medium tracking-[-0.02em]">Spaces</h2>
-              {roomCount ? <span className="text-sm text-muted-foreground">{roomCount} room{roomCount === 1 ? "" : "s"} · {seatCount} seats</span> : null}
+              {roomCount ? <span className="text-sm text-muted-foreground">{[`${roomCount} space${roomCount === 1 ? "" : "s"}`, seatCount ? `${seatCount} seats` : "", bayCount ? `${bayCount} parking bays` : ""].filter(Boolean).join(" · ")}</span> : null}
             </div>
             {!b.floors?.length || !roomCount ? <div className="rounded-2xl border bg-card"><EmptyState title="No rooms published yet" /></div> : null}
             {b.floors?.filter((f) => f.rooms.length).map((f) => (
@@ -362,7 +380,7 @@ export function BranchDetailPage() {
           <BranchEvents branchId={b.id} />
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:h-fit">
+        <aside className={cn("space-y-4", inAccount ? "xl:sticky xl:top-24 xl:h-fit" : "lg:sticky lg:top-24 lg:h-fit")}>
           <div className="rounded-2xl border bg-card p-5 shadow-sm">
             <h2 className="mb-3 flex items-center gap-2 font-semibold"><Clock className="h-4 w-4 text-primary" /> Opening hours</h2>
             {b.operating_hours?.length ? (

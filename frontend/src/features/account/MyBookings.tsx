@@ -43,10 +43,10 @@ export function MyBookingsPage() {
   const q = useQuery({ queryKey: ["my-bookings", when], queryFn: () => api.get<Paginated<Booking>>("/my/bookings/", { when, ordering: when === "upcoming" ? "starts_at" : "-starts_at", page_size: 50 }) });
   return (
     <div>
-      <AccountHeading title="My bookings" description="Every seat you've reserved, with passes, extensions and invoices." action={<Button asChild><Link to="/centers"><CalendarPlus /> New booking</Link></Button>} />
+      <AccountHeading title="My bookings" description="Every seat you've reserved, with passes, extensions and invoices." action={<Button asChild><Link to="/account/book"><CalendarPlus /> New booking</Link></Button>} />
       <Tabs value={when} onChange={setWhen} items={[{ value: "upcoming", label: "Upcoming" }, { value: "past", label: "Past" }]} />
       {q.isLoading ? <Skeleton className="h-40 rounded-3xl" /> : !q.data?.results.length ? (
-        <Card><EmptyState title={when === "upcoming" ? "No upcoming bookings" : "No past bookings"} action={<Button asChild><Link to="/centers">Find a seat</Link></Button>} /></Card>
+        <Card><EmptyState title={when === "upcoming" ? "No upcoming bookings" : "No past bookings"} action={<Button asChild><Link to="/account/book">Find a seat</Link></Button>} /></Card>
       ) : (
         <div className="stagger-in space-y-3">{q.data.results.map((b) => <BookingRow key={b.id} b={b} />)}</div>
       )}
@@ -63,7 +63,7 @@ export function BookingRow({ b }: { b: Booking }) {
       <DateChip iso={b.starts_at} timeZone={b.branch_timezone} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate font-semibold">{room ? `${room} · ` : ""}Seat {seats.join(", ")}</span>
+          <span className="truncate font-semibold">{room ? `${room} · ` : ""}{b.vehicle_number ? "Bay" : "Seat"} {seats.join(", ")}{b.vehicle_number ? ` · ${b.vehicle_number}` : ""}</span>
           <StatusBadge status={b.status} />
         </div>
         <p className="mt-0.5 truncate text-sm text-muted-foreground">{formatRange(b.starts_at, b.ends_at, b.branch_timezone)} · {b.branch_name}</p>
@@ -153,7 +153,7 @@ export function BookingDetailPage() {
         <Card className="border-amber-200 bg-amber-50">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-2 text-sm"><Timer className="h-4 w-4 text-amber-600" />
-              {countdown === "expired" ? "The hold has expired. Please book again." : <>Your seats are held for <b className="tabular-nums">{countdown}</b>. Pay to confirm.</>}
+              {countdown === "expired" ? "The hold has expired. Please book again." : <>Your {b.vehicle_number ? "bays are" : "seats are"} held for <b className="tabular-nums">{countdown}</b>. Pay to confirm.</>}
             </div>
             {countdown !== "expired" ? <Button onClick={payNow} data-testid="pay-now"><CreditCard /> Pay {formatMoney(b.total, b.currency)}</Button> : null}
           </CardContent>
@@ -162,12 +162,12 @@ export function BookingDetailPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_300px]">
         <Card>
-          <CardHeader><CardTitle className="text-lg">Seats and times</CardTitle><CardDescription>Times in {tz}</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="text-lg">{b.vehicle_number ? "Bays and times" : "Seats and times"}</CardTitle><CardDescription>{b.vehicle_number ? `For vehicle ${b.vehicle_number} · times in ${tz}` : `Times in ${tz}`}</CardDescription></CardHeader>
           <CardContent className="space-y-2">
             {b.items.map((i) => (
               <div key={i.id} className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 px-4 py-3 text-sm">
                 <div>
-                  <div className="font-medium">Seat {i.seat_number} · {i.room_name} ({i.room_number})</div>
+                  <div className="font-medium">{b.vehicle_number ? "Bay" : "Seat"} {i.seat_number} · {i.room_name} ({i.room_number})</div>
                   <div className="text-muted-foreground">{formatRange(i.starts_at, i.ends_at, tz)} · {i.category}</div>
                   {i.covered_by?.label ? <div className="text-xs text-emerald-700">Covered by {i.covered_by.label}</div> : null}
                 </div>

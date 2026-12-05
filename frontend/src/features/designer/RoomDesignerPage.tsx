@@ -92,6 +92,7 @@ export function RoomDesignerPage() {
         saveLabel="Save draft"
         status={status}
         highlightIds={highlight}
+        mode={room.category === "parking" ? "parking" : "seats"}
         templatesPanel={editable ? <TemplatesPanel roomId={roomId} organizationId={room.organization} branchId={room.branch} revision={revision} onApplied={(p) => adopt(p)} /> : undefined}
         actions={
           <>

@@ -5,11 +5,17 @@ import { CATALOG, createFromCatalog } from "./catalog";
 import { DND_MIME } from "./Canvas";
 import { nextSeatNumber } from "./operations";
 import { useEditor } from "./store";
+import { numberPrefix } from "./types";
 
-const GROUPS = ["Seats", "Furniture", "Structure", "Annotation"] as const;
+/** A study room is furnished with seats; a parking area is marked out with bays, lanes and pillars. */
+const GROUPS = {
+  seats: ["Seats", "Furniture", "Structure", "Annotation"],
+  parking: ["Parking", "Structure", "Annotation"],
+} as const;
+export type EditorMode = keyof typeof GROUPS;
 
 /** Library of objects (drag onto the canvas, or click to add at the room centre) + optional templates tab. */
-export function LeftSidebar({ templatesPanel }: { templatesPanel?: React.ReactNode }) {
+export function LeftSidebar({ templatesPanel, mode = "seats" }: { templatesPanel?: React.ReactNode; mode?: EditorMode }) {
   const [tab, setTab] = React.useState<"library" | "templates">("library");
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
@@ -17,7 +23,7 @@ export function LeftSidebar({ templatesPanel }: { templatesPanel?: React.ReactNo
   const addAtCenter = (key: string) => {
     const item = CATALOG.find((c) => c.key === key)!;
     const { doc, addObjects } = useEditor.getState();
-    addObjects([createFromCatalog(item, doc.room.width / 2, doc.room.height / 2, nextSeatNumber(doc.objects))]);
+    addObjects([createFromCatalog(item, doc.room.width / 2, doc.room.height / 2, nextSeatNumber(doc.objects, numberPrefix(item)))]);
   };
 
   return (
@@ -57,7 +63,7 @@ export function LeftSidebar({ templatesPanel }: { templatesPanel?: React.ReactNo
                 ))}
               </div>
             </div>
-            {GROUPS.map((group) => (
+            {GROUPS[mode].map((group) => (
               <div key={group}>
                 <p className="mb-1.5 text-xs text-muted-foreground">{group}</p>
                 <div className="grid grid-cols-2 gap-1.5">

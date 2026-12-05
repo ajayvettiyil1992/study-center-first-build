@@ -53,6 +53,7 @@ class BookingRequestSerializer(serializers.Serializer):
     recurrence = RecurrenceSerializer(required=False, allow_null=True)
     promo_code = serializers.CharField(required=False, allow_blank=True, max_length=32)
     notes = serializers.CharField(required=False, allow_blank=True, max_length=500)
+    vehicle_number = serializers.CharField(required=False, allow_blank=True, max_length=20)
 
 
 class StaffBookingRequestSerializer(BookingRequestSerializer):
@@ -73,6 +74,7 @@ class AutoAllocateSerializer(serializers.Serializer):
     recurrence = RecurrenceSerializer(required=False, allow_null=True)
     promo_code = serializers.CharField(required=False, allow_blank=True, max_length=32)
     customer = serializers.UUIDField(required=False)
+    vehicle_number = serializers.CharField(required=False, allow_blank=True, max_length=20)
 
     def validate(self, attrs):
         if not attrs.get("room") and not attrs.get("branch"):
@@ -108,7 +110,7 @@ class BookingSerializer(serializers.ModelSerializer):
                   "payment_status", "duration_unit", "quantity", "starts_at", "ends_at", "subtotal",
                   "discount_total", "tax_total", "total", "currency", "promo", "hold_expires_at", "confirmed_at",
                   "cancelled_at", "cancel_reason", "relation", "parent", "parent_reference", "recurrence", "notes",
-                  "items", "actions", "created_at"]
+                  "vehicle_number", "items", "actions", "created_at"]
 
     def get_customer(self, obj):
         return {"id": str(obj.user_id), "email": obj.user.email, "full_name": obj.user.full_name,
@@ -187,7 +189,8 @@ def _create(request, customer, seats, data, created_by=None):
         schedule = services.make_schedule(branch, data)
         booking = services.create_booking(customer=customer, seats=seats, schedule=schedule, branch=branch,
                                           promo_code=data.get("promo_code"), created_by=created_by,
-                                          notes=data.get("notes", ""), recurrence=data.get("recurrence"))
+                                          notes=data.get("notes", ""), recurrence=data.get("recurrence"),
+                                          vehicle_number=data.get("vehicle_number", ""))
     except services.BookingError as exc:
         return error_response(exc)
     audit.record(request, "create_booking", booking, {"reference": booking.reference, "total": str(booking.total)})
@@ -213,7 +216,8 @@ def _auto_allocate(request, data, customer, rooms_qs, created_by=None):
     try:
         booking = services.create_booking(customer=customer, seats=seats, schedule=schedule, branch=room.branch,
                                           promo_code=data.get("promo_code"), created_by=created_by,
-                                          recurrence=data.get("recurrence"))
+                                          recurrence=data.get("recurrence"),
+                                          vehicle_number=data.get("vehicle_number", ""))
     except services.BookingError as exc:
         return error_response(exc)
     audit.record(request, "auto_allocate_booking", booking, {"strategy": data["strategy"], "count": data["count"]})
