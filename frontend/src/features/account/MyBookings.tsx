@@ -43,10 +43,10 @@ export function MyBookingsPage() {
   const q = useQuery({ queryKey: ["my-bookings", when], queryFn: () => api.get<Paginated<Booking>>("/my/bookings/", { when, ordering: when === "upcoming" ? "starts_at" : "-starts_at", page_size: 50 }) });
   return (
     <div>
-      <AccountHeading title="My bookings" description="Every seat you've reserved, with passes, extensions and invoices." action={<Button asChild><Link to="/centers"><CalendarPlus /> New booking</Link></Button>} />
+      <AccountHeading title="My bookings" description="Every seat you've reserved, with passes, extensions and invoices." action={<Button asChild><Link to="/account/book"><CalendarPlus /> New booking</Link></Button>} />
       <Tabs value={when} onChange={setWhen} items={[{ value: "upcoming", label: "Upcoming" }, { value: "past", label: "Past" }]} />
       {q.isLoading ? <Skeleton className="h-40 rounded-3xl" /> : !q.data?.results.length ? (
-        <Card><EmptyState title={when === "upcoming" ? "No upcoming bookings" : "No past bookings"} action={<Button asChild><Link to="/centers">Find a seat</Link></Button>} /></Card>
+        <Card><EmptyState title={when === "upcoming" ? "No upcoming bookings" : "No past bookings"} action={<Button asChild><Link to="/account/book">Find a seat</Link></Button>} /></Card>
       ) : (
         <div className="stagger-in space-y-3">{q.data.results.map((b) => <BookingRow key={b.id} b={b} />)}</div>
       )}
@@ -63,7 +63,7 @@ export function BookingRow({ b }: { b: Booking }) {
       <DateChip iso={b.starts_at} timeZone={b.branch_timezone} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate font-semibold">{room ? `${room} · ` : ""}Seat {seats.join(", ")}</span>
+          <span className="truncate font-semibold">{room ? `${room} · ` : ""}{b.vehicle_number ? "Bay" : "Seat"} {seats.join(", ")}{b.vehicle_number ? ` · ${b.vehicle_number}` : ""}</span>
           <StatusBadge status={b.status} />
         </div>
         <p className="mt-0.5 truncate text-sm text-muted-foreground">{formatRange(b.starts_at, b.ends_at, b.branch_timezone)} · {b.branch_name}</p>
@@ -141,8 +141,8 @@ export function BookingDetailPage() {
       <AccountBackLink />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">Booking detail</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-headline">{b.reference}</h1>
+          <p className="paper-label">Booking detail</p>
+          <h1 className="mt-1 font-mono text-3xl font-medium tracking-[-0.02em]">{b.reference}</h1>
           <p className="text-sm text-muted-foreground">{b.branch_name} · booked {formatDateTime(b.created_at, tz)}</p>
           {b.parent_reference ? <p className="text-sm text-muted-foreground">{titleCase(b.relation)} of <Link className="text-primary hover:underline" to={`/account/bookings/${b.parent}`}>{b.parent_reference}</Link></p> : null}
         </div>
@@ -153,21 +153,21 @@ export function BookingDetailPage() {
         <Card className="border-amber-200 bg-amber-50">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-2 text-sm"><Timer className="h-4 w-4 text-amber-600" />
-              {countdown === "expired" ? "The hold has expired. Please book again." : <>Your seats are held for <b className="tabular-nums">{countdown}</b>. Pay to confirm.</>}
+              {countdown === "expired" ? "The hold has expired. Please book again." : <>Your {b.vehicle_number ? "bays are" : "seats are"} held for <b className="tabular-nums">{countdown}</b>. Pay to confirm.</>}
             </div>
             {countdown !== "expired" ? <Button onClick={payNow} data-testid="pay-now"><CreditCard /> Pay {formatMoney(b.total, b.currency)}</Button> : null}
           </CardContent>
         </Card>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_300px]">
         <Card>
-          <CardHeader><CardTitle className="text-lg">Seats and times</CardTitle><CardDescription>Times in {tz}</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="text-lg">{b.vehicle_number ? "Bays and times" : "Seats and times"}</CardTitle><CardDescription>{b.vehicle_number ? `For vehicle ${b.vehicle_number} · times in ${tz}` : `Times in ${tz}`}</CardDescription></CardHeader>
           <CardContent className="space-y-2">
             {b.items.map((i) => (
               <div key={i.id} className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 px-4 py-3 text-sm">
                 <div>
-                  <div className="font-medium">Seat {i.seat_number} · {i.room_name} ({i.room_number})</div>
+                  <div className="font-medium">{b.vehicle_number ? "Bay" : "Seat"} {i.seat_number} · {i.room_name} ({i.room_number})</div>
                   <div className="text-muted-foreground">{formatRange(i.starts_at, i.ends_at, tz)} · {i.category}</div>
                   {i.covered_by?.label ? <div className="text-xs text-emerald-700">Covered by {i.covered_by.label}</div> : null}
                 </div>
@@ -178,7 +178,7 @@ export function BookingDetailPage() {
               <div className="flex justify-between"><span>Subtotal</span><span>{formatMoney(b.subtotal, b.currency)}</span></div>
               {Number(b.discount_total) ? <div className="flex justify-between text-emerald-700"><span>Discount {b.promo ? `(${b.promo})` : ""}</span><span>− {formatMoney(b.discount_total, b.currency)}</span></div> : null}
               {Number(b.tax_total) ? <div className="flex justify-between"><span>Tax</span><span>{formatMoney(b.tax_total, b.currency)}</span></div> : null}
-              <div className="flex justify-between border-t pt-2 text-base font-bold"><span>Total</span><span>{formatMoney(b.total, b.currency)}</span></div>
+              <div className="flex justify-between border-t pt-2 text-base font-semibold"><span>Total</span><span>{formatMoney(b.total, b.currency)}</span></div>
             </div>
           </CardContent>
         </Card>
@@ -187,8 +187,8 @@ export function BookingDetailPage() {
             <Card className="bg-primary/5">
               <CardHeader className="items-center pb-2 text-center"><CardTitle className="text-lg">Entry pass</CardTitle><CardDescription>Show this QR code at reception.</CardDescription></CardHeader>
               <CardContent className="flex flex-col items-center gap-2">
-                {pass ? <div className="relative overflow-hidden rounded-3xl bg-white p-3 shadow-tier1"><PassQR token={pass.token} label={`Check-in pass for booking ${b.reference}`} /><span aria-hidden="true" className="absolute inset-x-3 h-0.5 animate-scan rounded-full bg-primary shadow-[0_0_14px_2px_hsl(var(--primary)/0.6)]" /></div> : <Skeleton className="h-[220px] w-[220px]" />}
-                <p className="font-mono text-sm font-semibold tracking-widest">{b.reference}</p>
+                {pass ? <div className="relative overflow-hidden rounded-3xl bg-white p-3 shadow-tier1"><PassQR token={pass.token} label={`Check-in pass for booking ${b.reference}`} /></div> : <Skeleton className="h-[220px] w-[220px]" />}
+                <p className="font-mono text-sm font-medium">{b.reference}</p>
                 {pass?.problem ? <p className="text-center text-xs text-muted-foreground">{pass.problem}</p> : null}
               </CardContent>
             </Card>

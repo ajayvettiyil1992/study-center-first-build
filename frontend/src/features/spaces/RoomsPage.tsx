@@ -16,7 +16,7 @@ import { can, useAuth } from "@/stores/auth";
 import type { Branch, Facility, Floor, Room } from "@/types/api";
 import { titleCase } from "@/utils/format";
 
-export const ROOM_CATEGORIES = ["reading_hall", "cubicle_room", "group_study", "exam_hall", "classroom", "conference", "other"] as const;
+export const ROOM_CATEGORIES = ["reading_hall", "cubicle_room", "group_study", "exam_hall", "classroom", "conference", "parking", "other"] as const;
 
 const positive = z.coerce.number().positive("Must be greater than 0");
 const schema = z.object({
@@ -36,7 +36,8 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 const FIELDS = Object.keys(schema.shape);
 
-function RoomForm({ initial, defaultFloor, onDone }: { initial?: Room; defaultFloor?: string; onDone: () => void }) {
+/** A room, or with `parking` a parking area: the same record with its category fixed and its words changed. */
+export function RoomForm({ initial, defaultFloor, onDone, parking = false }: { initial?: Room; defaultFloor?: string; onDone: () => void; parking?: boolean }) {
   const user = useAuth((s) => s.user);
   const floors = useOptions<Floor>("floors");
   const facilities = useOptions<Facility>("facilities");
@@ -46,7 +47,7 @@ function RoomForm({ initial, defaultFloor, onDone }: { initial?: Room; defaultFl
     resolver: zodResolver(schema),
     defaultValues: {
       floor: initial?.floor ?? defaultFloor ?? "", name: initial?.name ?? "", number: initial?.number ?? "",
-      category: initial?.category ?? "reading_hall", length: initial ? Number(initial.length) : 10,
+      category: initial?.category ?? (parking ? "parking" : "reading_hall"), length: initial ? Number(initial.length) : 10,
       width: initial ? Number(initial.width) : 8, height: initial ? Number(initial.height) : 3, unit: initial?.unit ?? "m",
       capacity: initial?.capacity ?? 0, status: initial?.status ?? "active", description: initial?.description ?? "",
       facilities: initial?.facilities ?? [],
@@ -58,7 +59,7 @@ function RoomForm({ initial, defaultFloor, onDone }: { initial?: Room; defaultFl
     try {
       const data = { ...rest, length: String(rest.length), width: String(rest.width), height: String(rest.height) };
       await save.mutateAsync({ id: initial?.id, data: initial ? data : { floor, ...data } });
-      toast.success(initial ? "Room updated" : "Room created");
+      toast.success(`${parking ? "Parking area" : "Room"} ${initial ? "updated" : "created"}`);
       onDone();
     } catch (err) {
       setFormError(applyServerErrors(form, err, FIELDS));
@@ -67,7 +68,7 @@ function RoomForm({ initial, defaultFloor, onDone }: { initial?: Room; defaultFl
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <FormError message={formError} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Floor" error={e.floor?.message} className="sm:col-span-2">
           <Select {...form.register("floor")} disabled={!!initial}>
             <option value="">Select…</option>
@@ -76,13 +77,15 @@ function RoomForm({ initial, defaultFloor, onDone }: { initial?: Room; defaultFl
             ))}
           </Select>
         </Field>
-        <Field label="Room name" error={e.name?.message}><Input placeholder="Silent reading hall" {...form.register("name")} /></Field>
-        <Field label="Room number" error={e.number?.message}><Input placeholder="101" {...form.register("number")} /></Field>
-        <Field label="Category" error={e.category?.message}>
-          <Select {...form.register("category")}>
-            {ROOM_CATEGORIES.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
-          </Select>
-        </Field>
+        <Field label={parking ? "Area name" : "Room name"} error={e.name?.message}><Input placeholder={parking ? "Basement parking" : "Silent reading hall"} {...form.register("name")} /></Field>
+        <Field label={parking ? "Area code" : "Room number"} error={e.number?.message}><Input placeholder={parking ? "P1" : "101"} {...form.register("number")} /></Field>
+        {parking ? null : (
+          <Field label="Category" error={e.category?.message}>
+            <Select {...form.register("category")}>
+              {ROOM_CATEGORIES.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
+            </Select>
+          </Field>
+        )}
         <Field label="Status" error={e.status?.message}>
           <Select {...form.register("status")}>
             <option value="active">Active</option>
@@ -98,7 +101,7 @@ function RoomForm({ initial, defaultFloor, onDone }: { initial?: Room; defaultFl
         <Field label="Unit" error={e.unit?.message}>
           <Select {...form.register("unit")}><option value="m">Metres</option><option value="ft">Feet</option><option value="cm">cm</option></Select>
         </Field>
-        <Field label="Capacity" error={e.capacity?.message}><Input type="number" {...form.register("capacity")} /></Field>
+        <Field label={parking ? "Vehicles" : "Capacity"} error={e.capacity?.message}><Input type="number" {...form.register("capacity")} /></Field>
       </div>
       <Field label="Description" error={e.description?.message}><Textarea {...form.register("description")} /></Field>
       <Field label="Facilities">
@@ -115,7 +118,7 @@ function RoomForm({ initial, defaultFloor, onDone }: { initial?: Room; defaultFl
           })}
         </div>
       </Field>
-      <DialogFooter><Button type="submit" disabled={form.formState.isSubmitting}>{initial ? "Save changes" : "Create room"}</Button></DialogFooter>
+      <DialogFooter><Button type="submit" disabled={form.formState.isSubmitting}>{initial ? "Save changes" : parking ? "Create parking area" : "Create room"}</Button></DialogFooter>
     </form>
   );
 }

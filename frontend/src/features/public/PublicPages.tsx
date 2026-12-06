@@ -1,12 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight, Box, Building2, CalendarCheck, CalendarDays, CheckCircle2, Clock, CreditCard, DoorOpen, Grid3x3, Mail,
-  MapPin, MousePointerClick, Phone, QrCode, Search, Sparkles, Ticket, Users,
-} from "lucide-react";
+import { ArrowRight, Box, Building2, CalendarCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, Grid3x3, Mail, MapPin, Phone, QrCode, Search, SquareParking, Ticket, Users } from "lucide-react";
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/components/data-table";
-import { CountUp } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/services/api";
@@ -18,7 +14,15 @@ import { cn } from "@/utils/cn";
 import { titleCase } from "@/utils/format";
 import { BranchPlans } from "./BranchPlans";
 import { EventCard } from "./PublicEvents";
-import { BranchCard, CoverArt, Eyebrow, initials, PageHero, SectionHeading } from "./site-ui";
+import { useBusiness } from "./business";
+import { HeroCarousel } from "./HeroCarousel";
+import { HeroHall } from "./HeroHall";
+import { Hairline } from "@/components/hairline/Hairline";
+import { HairlineBackdrop } from "@/components/hairline/HairlineBackdrop";
+import { STEP_ART, usePlayOnce } from "./StepArt";
+import { BranchCard, CoverArt, initials, PageHero, SectionHeading } from "./site-ui";
+import { FROM_ACCOUNT, useInAccount, useVenueBase } from "./venue-base";
+import { AccountHeading } from "@/layouts/AccountLayout";
 
 function usePublicBranches(search = "") {
   return useQuery({
@@ -35,81 +39,23 @@ function useUpcomingEvents(branch?: string, size = 6) {
 }
 
 // ── home ─────────────────────────────────────────────────────────────────
-const FEATURES = [
-  { icon: Grid3x3, title: "Pick your exact seat", text: "A live floor plan shows which seats are free right now: standard, premium or a private cubicle.", wide: true },
-  { icon: Box, title: "Explore rooms in 3D", text: "Walk around the study hall before you book." },
-  { icon: CalendarCheck, title: "Hourly to monthly", text: "Book an hour, a day pass, a week or a month, or repeat weekly." },
-  { icon: Sparkles, title: "Memberships", text: "Flexible hours or your own reserved seat, with pause when you travel.", wide: true },
-  { icon: Ticket, title: "Study events", text: "Workshops, mock exams and group sessions with seat choice, from one place.", wide: true },
-  { icon: QrCode, title: "QR check-in", text: "Your pass lives in your account. Show it at the desk and you're in." },
+/** What can be booked. Each entry is a real part of the product. */
+const OFFER = [
+  { icon: Grid3x3, title: "The exact spot", text: "A desk, a parking bay, an office or a banquet table, each on the venue's own floor plan." },
+  { icon: CalendarCheck, title: "An hour to a month", text: "Book a single hour, a day pass, a week or a month, or repeat the same spot every week." },
+  { icon: Users, title: "Memberships", text: "Flexible hours or a reserved spot of your own, with a pause when you travel." },
+  { icon: Ticket, title: "Events", text: "Workshops, screenings and parties, with a seat chosen when you register." },
+  { icon: Box, title: "A look before you go", text: "Walk around a room in 3D to see the light, the neighbours and the way to the door." },
+  { icon: QrCode, title: "Check-in by QR", text: "Your pass is in your account. Show it at the entrance and take your spot." },
 ];
 
+/** The booking flow, in order. */
 const STEPS = [
-  { icon: Search, title: "Find a center", text: "Browse centers, opening hours and facilities." },
-  { icon: MousePointerClick, title: "Choose your seat", text: "Pick a time and a free seat on the live floor plan." },
-  { icon: CreditCard, title: "Pay securely", text: "Pay online or at the desk and get an invoice." },
-  { icon: QrCode, title: "Check in with QR", text: "Show your pass at reception. That's it." },
+  { title: "Find a center", text: "Search by city or name and compare opening hours and facilities." },
+  { title: "Pick a time and a spot", text: "The floor plan shows which spots are free for the hours you want." },
+  { title: "Pay online or on arrival", text: "Every payment comes with an invoice in your account." },
+  { title: "Show your pass", text: "Scan the QR code at reception and sit down." },
 ];
-
-/** Seats in the hero illustration that keep changing state, so the map feels live. */
-const LIVE_SEATS = [3, 9, 17];
-
-/** Illustration of the live seat map (decorative: not real availability). */
-function HeroSeatMap() {
-  const states = ["free", "taken", "free", "free", "held", "free", "taken", "free", "free", "free", "taken", "free", "selected", "free", "free", "taken", "free", "free", "free", "held", "free", "taken", "free", "free"];
-  const fill: Record<string, string> = {
-    free: "hsl(var(--seat-available))", taken: "hsl(var(--seat-occupied))", held: "hsl(var(--seat-held))", selected: "hsl(var(--primary))",
-  };
-  const tile: Record<string, { fill: string; stroke: string; dash?: string }> = {
-    free: { fill: "#F0FDF4", stroke: "hsl(var(--seat-available))" },
-    taken: { fill: "#FEF2F2", stroke: "#FCA5A5" },
-    held: { fill: "#FFFBEB", stroke: "hsl(var(--seat-held))", dash: "3 2" },
-    selected: { fill: "hsl(var(--primary))", stroke: "hsl(var(--primary))" },
-  };
-  return (
-    <div className="relative" aria-hidden="true">
-      <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-primary/10 blur-2xl" />
-      <div className="animate-float-slow rounded-3xl border bg-card/90 p-5 shadow-2xl shadow-primary/10 backdrop-blur">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <div className="text-sm font-semibold">Reading Hall · Floor 1</div>
-            <div className="text-xs text-muted-foreground">Today, 10:00 – 12:00</div>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-            <span className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative h-1.5 w-1.5 rounded-full bg-emerald-500" /></span> Live
-          </span>
-        </div>
-        <svg viewBox="0 0 320 200" className="w-full">
-          <rect x="1" y="1" width="318" height="198" rx="14" fill="hsl(var(--muted))" stroke="hsl(var(--border))" />
-          <rect x="230" y="12" width="78" height="10" rx="3" fill="hsl(var(--muted-foreground) / 0.25)" />
-          {states.map((s, i) => {
-            const x = 22 + (i % 6) * 48;
-            const y = 40 + Math.floor(i / 6) * 38;
-            return (
-              <g key={i} className="animate-pop" style={{ animationDelay: `${350 + i * 35}ms`, transformBox: "fill-box", transformOrigin: "center" }}>
-                <rect x={x} y={y} width="34" height="7" rx="2" fill="hsl(var(--muted-foreground) / 0.35)" />
-                {s === "selected" ? <rect x={x} y={y + 6} width="34" height="26" rx="7" fill="none" stroke="hsl(var(--primary) / 0.35)" strokeWidth="3" className="animate-pulse" /> : null}
-                <rect x={x + 3} y={y + 9} width="28" height="20" rx="5" fill={tile[s].fill} stroke={tile[s].stroke} strokeWidth="1.5" strokeDasharray={tile[s].dash}
-                  className={LIVE_SEATS.includes(i) ? "animate-seat-cycle" : undefined} style={LIVE_SEATS.includes(i) ? { animationDelay: `${LIVE_SEATS.indexOf(i) * -2.3}s` } : undefined} />
-              </g>
-            );
-          })}
-        </svg>
-        <div className="mt-4 flex flex-wrap gap-3 text-xs text-muted-foreground">
-          {[["Free", "free"], ["Your seat", "selected"], ["Being booked", "held"], ["Booked", "taken"]].map(([label, key]) => (
-            <span key={key} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-[3px] border-[1.5px]" style={{ background: tile[key].fill, borderColor: fill[key], borderStyle: tile[key].dash ? "dashed" : "solid" }} />{label}</span>
-          ))}
-        </div>
-      </div>
-      <div className="absolute -bottom-12 left-6 hidden animate-float rounded-2xl border bg-card px-4 py-3 shadow-xl [animation-delay:-3s] sm:block">
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary"><QrCode className="h-5 w-5" /></span>
-          <div className="text-xs"><div className="font-semibold">Your pass is ready</div><div className="text-muted-foreground">Show it at reception</div></div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function HeroSearch() {
   const navigate = useNavigate();
@@ -117,23 +63,14 @@ function HeroSearch() {
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); navigate(q.trim() ? `/centers?q=${encodeURIComponent(q.trim())}` : "/centers"); }}
-      className="flex w-full max-w-xl items-center gap-2 rounded-2xl border bg-card p-2 shadow-lg shadow-primary/5"
+      className="flex w-full max-w-lg items-center gap-2 rounded-2xl border bg-card p-2 shadow-tier1"
       role="search"
     >
       <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by city or center name" aria-label="Search study centers"
-        className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="City or venue name" aria-label="Search venues"
+        className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />
       <Button type="submit" className="h-10 rounded-xl px-5">Search</Button>
     </form>
-  );
-}
-
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <div>
-      <div className="text-2xl font-bold tabular-nums"><CountUp value={value} /></div>
-      <div className="text-xs text-muted-foreground">{label}</div>
-    </div>
   );
 }
 
@@ -144,121 +81,118 @@ export function HomePage() {
   const orgSite = useSite((s) => s.site?.mode === "organization");
   const status = useAuth((s) => s.status);
   const list = branches.data?.results ?? [];
-  const cities = new Set(list.map((b) => b.city).filter(Boolean)).size;
-  const stats = [
-    { value: branches.data?.count ?? 0, label: orgSite ? "study centers" : "study centers listed" },
-    { value: cities, label: cities === 1 ? "city" : "cities" },
-    { value: events.data?.count ?? 0, label: "upcoming events" },
-  ].filter((s) => s.value > 0);
+  const stepsRef = usePlayOnce<HTMLOListElement>();
+  const biz = useBusiness();
 
   return (
     <>
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b">
-        <div className="bg-hero-glow absolute inset-0 -z-10" />
-        <div className="bg-dots absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        <div aria-hidden="true" className="pointer-events-none absolute -z-10 h-72 w-72 animate-blob rounded-full bg-primary/20 blur-3xl" style={{ top: "8%", right: "8%" }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -z-10 h-64 w-64 animate-blob rounded-full bg-violet-400/20 blur-3xl [animation-delay:-6s]" style={{ bottom: "-4%", left: "2%" }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -z-10 h-56 w-56 animate-blob rounded-full bg-sky-300/25 blur-3xl [animation-delay:-12s]" style={{ top: "40%", left: "45%" }} />
-        <div className="container grid items-center gap-12 py-16 sm:py-20 lg:grid-cols-[1.1fr_1fr] lg:py-24">
-          <div className="stagger-in space-y-7">
-            <Eyebrow><Sparkles className="h-3.5 w-3.5" />{orgSite ? brand.name : "Seat booking for study centers"}</Eyebrow>
-            <h1 className="text-balance text-4xl font-extrabold leading-[1.08] tracking-display sm:text-5xl lg:text-6xl">
-              {brand.hero_title || "Find a quiet seat. Book it in seconds."}
+      {/* Hero: the floor plan is the page's one bold element */}
+      <section className="relative isolate overflow-hidden border-b">
+        <HairlineBackdrop figure="comb" className="-bottom-60 -left-40 w-[44rem]" />
+        <div className="container pointer-events-none relative grid grid-cols-1 items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14 lg:py-20 [&>*]:pointer-events-auto">
+          <div className="max-w-xl animate-fade-up">
+            <h1 className="text-balance text-[2.75rem] font-medium leading-[1.02] tracking-[-0.045em] sm:text-6xl xl:text-[4.25rem]">
+              {brand.hero_title || biz.headline}
             </h1>
-            <p className="max-w-xl text-lg text-muted-foreground">
-              {brand.hero_subtitle || (orgSite
-                ? "Choose your seat on the floor plan and reserve it for an hour or a month."
-                : "Browse study centers near you, choose a seat on the floor plan and reserve it for an hour or a month.")}
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
+              {brand.hero_subtitle || (orgSite ? biz.subtitle.org : biz.subtitle.platform)}
             </p>
-            <HeroSearch />
-            <div className="flex flex-wrap items-center gap-3">
-              <Button size="lg" className="rounded-full px-6" asChild><Link to="/centers">{orgSite ? "See our centers" : "Browse study centers"} <ArrowRight /></Link></Button>
-              {status !== "authenticated" ? <Button size="lg" variant="ghost" className="rounded-full" asChild><Link to="/register">Create an account</Link></Button> : null}
-            </div>
-            {stats.length ? <div className="flex gap-10 border-t pt-6">{stats.map((s) => <Stat key={s.label} {...s} />)}</div> : null}
+            <div className="mt-8"><HeroSearch /></div>
+            {status !== "authenticated" ? (
+              <p className="mt-5 text-sm text-muted-foreground">
+                New here? <Link to="/register" className="font-medium text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground">Create an account</Link> to keep your passes in one place.
+              </p>
+            ) : null}
           </div>
-          <div className="mx-auto w-full max-w-lg animate-fade-up pb-8 [animation-delay:250ms] lg:max-w-none"><HeroSeatMap /></div>
+          <div className="animate-fade-up [animation-delay:150ms]">{orgSite ? <HeroHall /> : <HeroCarousel />}</div>
         </div>
       </section>
 
-      {/* How it works */}
+      {/* The booking flow: a real sequence, so it is numbered */}
       <section className="container py-20">
-        <SectionHeading eyebrow="How it works" title="From search to seat in four steps" />
-        <ol data-reveal-stagger className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="lift group relative rounded-2xl border bg-card p-6 shadow-sm">
-              <span className="absolute right-5 top-5 text-4xl font-semibold text-muted-foreground/15">{i + 1}</span>
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110"><s.icon className="h-5 w-5" /></span>
-              <h3 className="mt-4 font-semibold">{s.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{s.text}</p>
-            </li>
-          ))}
+        <SectionHeading title="How booking works" />
+        <ol ref={stepsRef} className="grid grid-cols-1 gap-y-12 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-4">
+          {STEPS.map((s, i) => {
+            const Art = STEP_ART[i];
+            return (
+              <li key={s.title} style={{ "--d": `${i * 150}ms` } as React.CSSProperties}>
+                <div className="mb-6 overflow-hidden rounded-2xl border border-black/[0.05] bg-card px-4 py-3 shadow-tier1"><Art /></div>
+                <div className="relative border-t border-foreground/15 pr-6 pt-6">
+                  <span aria-hidden="true" className={cn("absolute left-0 top-0 h-2 w-2 -translate-y-1/2 rounded-full", i === 0 ? "bg-primary" : "bg-foreground/40")} />
+                  <span className="font-mono text-sm text-muted-foreground">{i + 1}</span>
+                  <h3 className="mt-2 text-lg font-medium tracking-[-0.01em]">{s.title}</h3>
+                  <p className="mt-1.5 max-w-[30ch] text-[15px] leading-relaxed text-muted-foreground">{s.text}</p>
+                </div>
+              </li>
+            );
+          })}
         </ol>
       </section>
 
-      {/* Features */}
-      <section className="border-y bg-muted/30">
-        <div className="container py-20">
-          <SectionHeading eyebrow="Why book here" title="Everything you need to study, in one place" text="Built for students who want a reliable seat, and for centers that want a full room." />
-          <div data-reveal-stagger className="grid gap-4 md:grid-cols-3">
-            {FEATURES.map((f) => (
-              <div key={f.title} className={cn("lift group relative overflow-hidden rounded-2xl border bg-card p-6 shadow-sm", f.wide && "md:col-span-2")}>
-                <span className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary/10 opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100" aria-hidden="true" />
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/30 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110"><f.icon className="h-5 w-5" /></span>
-                <h3 className="mt-4 text-lg font-semibold">{f.title}</h3>
-                <p className="mt-1 max-w-md text-sm text-muted-foreground">{f.text}</p>
+      {/* What can be booked: a ruled list, not a wall of cards */}
+      <section className="border-y bg-card/50">
+        <div className="container grid grid-cols-1 gap-10 py-20 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <h2 className="text-balance text-3xl font-medium tracking-[-0.035em] sm:text-[2.6rem] sm:leading-[1.1]">Seats, passes and events in one account</h2>
+            <p className="mt-4 max-w-sm text-muted-foreground">For people who want a spot they can count on, and for venues that want every one of them used.</p>
+          </div>
+          <dl className="grid grid-cols-1 gap-x-10 sm:grid-cols-2 lg:col-span-8">
+            {OFFER.map((f) => (
+              <div key={f.title} className="border-t py-6">
+                <dt className="flex items-center gap-2.5 font-medium"><f.icon className="h-[18px] w-[18px] text-muted-foreground" />{f.title}</dt>
+                <dd className="mt-2 max-w-[42ch] text-[15px] leading-relaxed text-muted-foreground">{f.text}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </div>
       </section>
 
       {/* Centers */}
       <section className="container py-20">
-        <SectionHeading eyebrow={orgSite ? "Our centers" : "Study centers"} title={orgSite ? "Visit one of our centers" : "Popular places to study"}
-          action={<Button variant="outline" className="rounded-full" asChild><Link to="/centers">View all <ArrowRight /></Link></Button>} />
+        <SectionHeading title={orgSite ? "Our venues" : "Venues on the platform"}
+          action={<Button variant="outline" className="rounded-full" asChild><Link to="/centers">View all centers</Link></Button>} />
         <BranchGrid data={list.slice(0, 6)} loading={branches.isLoading} />
       </section>
 
       {/* Events */}
       {events.data?.results.length ? (
-        <section className="container pb-20">
-          <SectionHeading eyebrow="Coming up" title="Workshops, mock exams and sessions"
-            action={<Button variant="outline" className="rounded-full" asChild><Link to="/events">All events <ArrowRight /></Link></Button>} />
-          <div data-reveal-stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{events.data.results.map((e) => <EventCard key={e.id} e={e} />)}</div>
+        <section className="relative isolate overflow-hidden">
+          <HairlineBackdrop figure="tiers" className="-right-48 top-8 w-[42rem]" />
+          <div className="container pointer-events-none relative pb-20 [&>*]:pointer-events-auto">
+            <SectionHeading title="Workshops, screenings and parties"
+              action={<Button variant="outline" className="rounded-full" asChild><Link to="/events">View all events</Link></Button>} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{events.data.results.map((e) => <EventCard key={e.id} e={e} />)}</div>
+          </div>
         </section>
       ) : null}
 
-      {/* Mobile sticky action bar (Stitch mobile home) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 shadow-tier3 backdrop-blur animate-in slide-in-from-bottom duration-500 md:hidden">
-        <Button className="h-12 w-full text-base" asChild><Link to="/centers">Book a seat <ArrowRight /></Link></Button>
-      </div>
-
-      {/* CTA */}
-      <section className="container pb-20">
-        <div data-reveal className="relative overflow-hidden rounded-3xl bg-[linear-gradient(120deg,hsl(var(--primary)),#4f46e5,hsl(var(--primary)),#0369a1)] bg-[length:300%_300%] px-6 py-14 text-primary-foreground shadow-xl shadow-primary/20 animate-gradient-x sm:px-12">
-          <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(white_1px,transparent_1px)] [background-size:18px_18px]" />
-          <div className="relative flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-            <div className="max-w-xl space-y-2">
-              <h2 className="text-balance text-3xl font-semibold tracking-tight">Your next study session starts here</h2>
-              <p className="text-primary-foreground/80">Book a seat in under a minute. No queues, no surprises at the door.</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Button size="lg" variant="secondary" className="rounded-full px-6" asChild><Link to="/centers">Book a seat <ArrowRight /></Link></Button>
-              {status !== "authenticated" ? <Button size="lg" variant="ghost" className="rounded-full text-primary-foreground hover:bg-white/10 hover:text-primary-foreground" asChild><Link to="/register">Create a free account</Link></Button> : null}
-            </div>
+      {/* Closing line, set large on the paper */}
+      <section className="relative isolate overflow-hidden">
+        <HairlineBackdrop figure="blinds" className="-bottom-56 -left-28 w-[38rem]" />
+        <div className="container pointer-events-none relative pb-28">
+        <div className="grid grid-cols-1 items-center gap-10 border-t border-foreground/15 pt-14 lg:grid-cols-12 [&>*]:pointer-events-auto">
+          <div className="lg:col-span-5">
+            <h2 className="max-w-xl text-balance text-4xl font-medium leading-[1.05] tracking-[-0.04em] sm:text-[3.5rem]">{biz.closing.title}</h2>
+            <Button size="lg" className="mt-8 rounded-full px-7" asChild><Link to="/centers">Browse venues</Link></Button>
           </div>
+          {/* A second line drawing for the kind of business (business.ts): desks, a honeycomb, a lecture hall or a party hall */}
+          <Hairline source={biz.closing.figure} showReadout={false} className="hairline-paper mx-auto w-full max-w-xl lg:col-span-7" />
+        </div>
         </div>
       </section>
+
+      {/* Mobile action bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 shadow-tier3 backdrop-blur md:hidden">
+        <Button className="h-12 w-full text-base" asChild><Link to="/centers">Browse venues</Link></Button>
+      </div>
     </>
   );
 }
 
 function BranchGrid({ data, loading }: { data?: PublicBranch[]; loading: boolean }) {
-  if (loading) return <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-2xl" />)}</div>;
-  if (!data?.length) return <div className="rounded-2xl border bg-card"><EmptyState title="No study centers listed yet" description="Centers appear here once they are published." /></div>;
-  return <div data-reveal-stagger className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{data.map((b) => <BranchCard key={b.id} b={b} />)}</div>;
+  if (loading) return <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-2xl" />)}</div>;
+  if (!data?.length) return <div className="rounded-2xl border bg-card"><EmptyState title="No venues listed yet" description="Venues appear here once they are published." /></div>;
+  return <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{data.map((b) => <BranchCard key={b.id} b={b} />)}</div>;
 }
 
 // ── centers ──────────────────────────────────────────────────────────────
@@ -278,16 +212,27 @@ export function CentersPage() {
   const all = branches.data?.results ?? [];
   const cities = Array.from(new Set(all.map((b) => b.city).filter(Boolean))).sort();
   const shown = city ? all.filter((b) => b.city === city) : all;
+  const inAccount = useInAccount();
+  const searchBox = (
+    <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border bg-card p-2 shadow-tier1">
+      <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" />
+      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or city" aria-label="Search venues"
+        className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+    </div>
+  );
   return (
     <>
-      <PageHero eyebrow="Study centers" title="Find your place to focus" text="Search by name or city, then pick a seat on the live floor plan.">
-        <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border bg-card p-2 shadow-lg shadow-primary/5">
-          <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="City or center…" aria-label="Search"
-            className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+      {inAccount ? (
+        <div className="space-y-4">
+          <AccountHeading title="New booking" description="Pick a venue, then your seat, desk or spot on its floor plan." />
+          {searchBox}
         </div>
-      </PageHero>
-      <div className="container py-10">
+      ) : (
+        <PageHero eyebrow="Venues" title="Find a place and the exact spot in it" text="Search by name or city, then pick a seat, a desk or a bay on the live floor plan.">
+          {searchBox}
+        </PageHero>
+      )}
+      <div className={inAccount ? "py-6" : "container py-10"}>
         <div className="mb-6 flex flex-wrap items-center gap-2">
           {cities.length > 1 ? (
             <>
@@ -297,7 +242,7 @@ export function CentersPage() {
               ))}
             </>
           ) : null}
-          <span className="ml-auto text-sm text-muted-foreground">{branches.isLoading ? "Loading…" : `${shown.length} center${shown.length === 1 ? "" : "s"}`}</span>
+          <span className="ml-auto text-sm text-muted-foreground">{branches.isLoading ? "Loading…" : `${shown.length} venue${shown.length === 1 ? "" : "s"}`}</span>
         </div>
         <BranchGrid data={shown} loading={branches.isLoading} />
       </div>
@@ -307,7 +252,7 @@ export function CentersPage() {
 
 // ── branch detail ────────────────────────────────────────────────────────
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const ROOM_ICON: Record<string, typeof DoorOpen> = { group_study: Users, conference: Users, exam_hall: Ticket, classroom: Building2 };
+const ROOM_ICON: Record<string, typeof DoorOpen> = { group_study: Users, conference: Users, exam_hall: Ticket, classroom: Building2, parking: SquareParking };
 
 /** Weekday (0 = Monday) and "HH:MM" right now in the center's timezone. */
 function nowIn(tz: string): { weekday: number; time: string } {
@@ -329,26 +274,28 @@ function openState(hours: OperatingHours[] | undefined, tz: string): { open: boo
 }
 
 function RoomCard({ r, branchId }: { r: PublicRoom; branchId: string }) {
+  const inAccount = useInAccount();
   const Icon = ROOM_ICON[r.category] ?? DoorOpen;
+  const parking = r.category === "parking";
   return (
     <article className="flex flex-col rounded-2xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
         <div className="min-w-0">
           <h3 className="font-semibold leading-tight">{r.name}</h3>
-          <p className="text-sm text-muted-foreground">Room {r.number} · {titleCase(r.category)}</p>
+          <p className="text-sm text-muted-foreground">{parking ? "Area" : "Room"} {r.number} · {parking ? "Parking" : titleCase(r.category)}</p>
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2 text-xs">
-        <span className="rounded-full bg-muted px-2.5 py-1">{r.seat_count} seats</span>
+        <span className="rounded-full bg-muted px-2.5 py-1">{r.seat_count} {parking ? "bays" : "seats"}</span>
         <span className="rounded-full bg-muted px-2.5 py-1">{Number(r.length)} × {Number(r.width)} {r.unit}</span>
         {r.facilities.slice(0, 2).map((f) => <span key={f.id} className="rounded-full bg-muted px-2.5 py-1">{f.name}</span>)}
       </div>
       <div className="mt-5">
         {r.has_seat_map ? (
-          <Button className="w-full rounded-xl" asChild><Link to={`/centers/${branchId}/rooms/${r.id}`}>Book a seat <ArrowRight /></Link></Button>
+          <Button className="w-full rounded-xl" asChild><Link to={`/centers/${branchId}/rooms/${r.id}`} state={inAccount ? FROM_ACCOUNT : undefined}>{parking ? "Book a bay" : "Book a seat"} <ArrowRight /></Link></Button>
         ) : (
-          <p className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">Seat map not published yet. Contact the center to book.</p>
+          <p className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">{parking ? "Parking plan" : "Seat map"} not published yet. Contact the center to book.</p>
         )}
       </div>
     </article>
@@ -357,28 +304,34 @@ function RoomCard({ r, branchId }: { r: PublicRoom; branchId: string }) {
 
 export function BranchDetailPage() {
   const { id } = useParams();
+  const base = useVenueBase();
+  const inAccount = useInAccount();
+  // inside the account area the page sits in the account layout's column, which already has the page's edges
+  const wrap = inAccount ? "" : "container";
   const { data: b, isLoading, error } = useQuery({
     queryKey: ["public-branch", id],
     queryFn: () => api.get<PublicBranch>(`/public/branches/${id}/`, undefined, false),
     enabled: !!id,
   });
-  if (isLoading) return <div className="container space-y-6 py-10"><Skeleton className="h-56 rounded-3xl" /><Skeleton className="h-64 rounded-2xl" /></div>;
-  if (error || !b) return <div className="container py-16"><div className="rounded-2xl border bg-card"><EmptyState title="Study center not found" description="It may have been unpublished." /></div></div>;
+  if (isLoading) return <div className={cn(wrap, "space-y-6 py-10")}><Skeleton className="h-56 rounded-3xl" /><Skeleton className="h-64 rounded-2xl" /></div>;
+  if (error || !b) return <div className={cn(wrap, "py-16")}><div className="rounded-2xl border bg-card"><EmptyState title="Venue not found" description="It may have been unpublished." /></div></div>;
   const address = [b.address_line1, b.address_line2, b.city, b.state, b.postal_code].filter(Boolean).join(", ");
   const state = openState(b.operating_hours, b.timezone);
   const today = nowIn(b.timezone).weekday;
   const roomCount = b.floors?.reduce((n, f) => n + f.rooms.length, 0) ?? 0;
-  const seatCount = b.floors?.reduce((n, f) => n + f.rooms.reduce((m, r) => m + r.seat_count, 0), 0) ?? 0;
+  const rooms = b.floors?.flatMap((f) => f.rooms) ?? [];
+  const seatCount = rooms.filter((r) => r.category !== "parking").reduce((m, r) => m + r.seat_count, 0);
+  const bayCount = rooms.filter((r) => r.category === "parking").reduce((m, r) => m + r.seat_count, 0);
 
   return (
     <div className="pb-16">
-      <div className="container pt-6">
-        <Link to="/centers" className="text-sm text-muted-foreground hover:text-foreground">← All study centers</Link>
+      <div className={cn(wrap, !inAccount && "pt-6")}>
+        <Link to={base} className="text-sm text-muted-foreground hover:text-foreground">← All venues</Link>
       </div>
-      <div className="container mt-4">
-        <CoverArt name={b.name} className="rounded-3xl px-6 py-10 text-white shadow-xl shadow-primary/10 sm:px-10 sm:py-14">
+      <div className={cn(wrap, "mt-4")}>
+        <CoverArt name={b.name} className="rounded-3xl px-6 py-10 text-white shadow-tier2 sm:px-10 sm:py-14">
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white text-xl font-bold text-primary shadow-lg">{initials(b.name)}</span>
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white text-xl font-medium text-primary shadow-lg">{initials(b.name)}</span>
             <div className="min-w-0 flex-1 space-y-2">
               <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">{b.name}</h1>
               <p className="flex items-start gap-1.5 text-white/85"><MapPin className="mt-0.5 h-4 w-4 shrink-0" />{address || "Address not specified"}</p>
@@ -392,7 +345,7 @@ export function BranchDetailPage() {
         </CoverArt>
       </div>
 
-      <div className="container mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
+      <div className={cn(wrap, "mt-8 grid grid-cols-1 gap-8", inAccount ? "xl:grid-cols-[1fr_300px]" : "lg:grid-cols-[1fr_340px]")}>
         <div className="min-w-0 space-y-10">
           {b.description || b.facilities.length ? (
             <section className="space-y-4">
@@ -412,14 +365,14 @@ export function BranchDetailPage() {
 
           <section className="space-y-5">
             <div className="flex items-end justify-between">
-              <h2 className="text-2xl font-bold tracking-headline">Study spaces</h2>
-              {roomCount ? <span className="text-sm text-muted-foreground">{roomCount} room{roomCount === 1 ? "" : "s"} · {seatCount} seats</span> : null}
+              <h2 className="text-2xl font-medium tracking-[-0.02em]">Spaces</h2>
+              {roomCount ? <span className="text-sm text-muted-foreground">{[`${roomCount} space${roomCount === 1 ? "" : "s"}`, seatCount ? `${seatCount} seats` : "", bayCount ? `${bayCount} parking bays` : ""].filter(Boolean).join(" · ")}</span> : null}
             </div>
             {!b.floors?.length || !roomCount ? <div className="rounded-2xl border bg-card"><EmptyState title="No rooms published yet" /></div> : null}
             {b.floors?.filter((f) => f.rooms.length).map((f) => (
               <div key={f.id} className="space-y-3">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{f.name}</h3>
-                <div data-reveal-stagger className="grid gap-4 sm:grid-cols-2">{f.rooms.map((r) => <RoomCard key={r.id} r={r} branchId={b.id} />)}</div>
+                <h3 className="paper-label">{f.name}</h3>
+                <div data-reveal-stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2">{f.rooms.map((r) => <RoomCard key={r.id} r={r} branchId={b.id} />)}</div>
               </div>
             ))}
           </section>
@@ -427,7 +380,7 @@ export function BranchDetailPage() {
           <BranchEvents branchId={b.id} />
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:h-fit">
+        <aside className={cn("space-y-4", inAccount ? "xl:sticky xl:top-24 xl:h-fit" : "lg:sticky lg:top-24 lg:h-fit")}>
           <div className="rounded-2xl border bg-card p-5 shadow-sm">
             <h2 className="mb-3 flex items-center gap-2 font-semibold"><Clock className="h-4 w-4 text-primary" /> Opening hours</h2>
             {b.operating_hours?.length ? (
@@ -460,8 +413,8 @@ function BranchEvents({ branchId }: { branchId: string }) {
   if (!q.data?.results.length) return null;
   return (
     <section className="space-y-4">
-      <h2 className="flex items-center gap-2 text-2xl font-bold tracking-headline"><CalendarDays className="h-5 w-5 text-primary" /> Upcoming events</h2>
-      <div data-reveal-stagger className="grid gap-4 sm:grid-cols-2">{q.data.results.map((e) => <EventCard key={e.id} e={e} />)}</div>
+      <h2 className="flex items-center gap-2 text-2xl font-medium tracking-[-0.02em]"><CalendarDays className="h-5 w-5 text-primary" /> Upcoming events</h2>
+      <div data-reveal-stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2">{q.data.results.map((e) => <EventCard key={e.id} e={e} />)}</div>
     </section>
   );
 }
@@ -472,11 +425,11 @@ export function AboutPage() {
   const orgSite = useSite((s) => s.site?.mode === "organization");
   return (
     <>
-      <PageHero eyebrow="About" title={orgSite ? `About ${brand.name}` : "Built for focused study"}
+      <PageHero eyebrow="About" title={orgSite ? `About ${brand.name}` : "Every seat and spot, bookable"}
         text={orgSite
-          ? brand.tagline || "Quiet, comfortable study spaces you can book online, by the hour or by the month."
-          : "Smart Study Center is a booking and management platform for libraries, reading rooms and study centers."} />
-      <section data-reveal-stagger className="container grid gap-6 py-16 md:grid-cols-3">
+          ? brand.tagline || "Seats, desks, parking and halls you can book online, by the hour or by the month."
+          : "Seats and Spots is a booking and management platform for anything with a floor plan: study halls, coworking desks, parking, offices and party halls."} />
+      <section data-reveal-stagger className="container grid grid-cols-1 gap-6 py-16 md:grid-cols-3">
         {[
           { icon: Grid3x3, title: "For students", text: "Find a center, choose a seat on the floor plan and book it online, from an hour to a month." },
           { icon: Building2, title: "For centers", text: "Manage branches, floor plans, seats, memberships and events in one place, with live occupancy." },
@@ -496,7 +449,7 @@ export function AboutPage() {
 export function NotFoundPage() {
   return (
     <div className="container flex flex-col items-center py-24 text-center">
-      <span className="text-gradient-animate animate-float text-8xl font-extrabold tracking-display">404</span>
+      <span className="num-display text-[9rem] text-primary">404</span>
       <h1 className="mt-2 text-3xl font-semibold">Page not found</h1>
       <p className="mt-2 text-muted-foreground">The page you're looking for doesn't exist.</p>
       <Button className="mt-6 rounded-full px-6" asChild><Link to="/">Go home</Link></Button>

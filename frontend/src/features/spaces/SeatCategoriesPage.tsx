@@ -61,7 +61,7 @@ function CategoryForm({ initial, onDone }: { initial?: SeatCategory; onDone: () 
           {orgs.data?.filter((o) => canOrgWide(user, "spaces.manage", o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </Select>
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Name" error={e.name?.message}><Input {...form.register("name")} /></Field>
         <Field label="Code" error={e.code?.message}><Input {...form.register("code")} /></Field>
         <Field label="Colour" error={e.color?.message}>

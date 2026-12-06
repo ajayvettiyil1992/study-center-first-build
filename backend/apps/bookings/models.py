@@ -67,6 +67,7 @@ class Booking(TimeStampedModel):
     relation = models.CharField(max_length=10, choices=Relation.choices, blank=True, default="")
     recurrence = models.JSONField(default=dict, blank=True)
     notes = models.CharField(max_length=500, blank=True)
+    vehicle_number = models.CharField(max_length=20, blank=True, help_text="Registration of the vehicle, for parking bays")
     quote_snapshot = models.JSONField(default=dict, blank=True)
 
     scope_org_field = "organization_id"

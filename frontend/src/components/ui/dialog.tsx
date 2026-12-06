@@ -10,7 +10,7 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
 const overlayClass =
-  "fixed inset-0 z-50 bg-slate-950/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0";
+  "fixed inset-0 z-50 bg-[rgb(20_18_14/0.4)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0";
 const contentClass =
   "fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-3xl border bg-card p-6 shadow-tier3 sm:p-7 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95";
 
@@ -49,7 +49,7 @@ export const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={cn("text-xl font-bold tracking-headline", className)} {...props} />
+  <DialogPrimitive.Title ref={ref} className={cn("text-xl font-medium tracking-headline", className)} {...props} />
 ));
 DialogTitle.displayName = "DialogTitle";
 export const DialogDescription = React.forwardRef<
@@ -83,7 +83,7 @@ export function ConfirmDialog({
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className={overlayClass} />
         <AlertPrimitive.Content className={cn(contentClass, "max-w-md")}>
-          <AlertPrimitive.Title className="text-xl font-bold tracking-headline">{title}</AlertPrimitive.Title>
+          <AlertPrimitive.Title className="text-xl font-medium tracking-headline">{title}</AlertPrimitive.Title>
           <AlertPrimitive.Description className="text-sm text-muted-foreground">{description}</AlertPrimitive.Description>
           <div className="flex justify-end gap-2">
             <AlertPrimitive.Cancel className={buttonVariants({ variant: "outline" })}>Cancel</AlertPrimitive.Cancel>
@@ -136,9 +136,9 @@ export function Sheet({
         >
           <div className="flex items-start justify-between gap-4 border-b px-6 py-5">
             <div className="min-w-0">
-              {eyebrow ? <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">{eyebrow}</p> : null}
+              {eyebrow ? <p className="paper-label">{eyebrow}</p> : null}
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <DialogPrimitive.Title className="truncate text-xl font-bold tracking-headline">{title}</DialogPrimitive.Title>
+                <DialogPrimitive.Title className="truncate text-xl font-medium tracking-headline">{title}</DialogPrimitive.Title>
                 {badge}
               </div>
             </div>

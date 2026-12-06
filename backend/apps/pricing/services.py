@@ -198,7 +198,7 @@ def quote(lines: list[QuoteLine], *, organization_id, branch_id, user=None, prom
         if rule is None:
             raise PricingError(
                 f"No price is configured for seat {line.seat.seat_number} for {line.unit}ly bookings. "
-                "Please contact the study center."
+                "Please contact the venue."
             )
         line.rule = rule
         line.unit_price = money(rule.price)

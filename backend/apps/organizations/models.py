@@ -8,6 +8,12 @@ class Organization(SoftDeleteModel):
         ACTIVE = "active", "Active"
         SUSPENDED = "suspended", "Suspended"
 
+    class BusinessType(models.TextChoices):
+        STUDY_CENTER = "study_center", "Study center"
+        PARKING = "parking", "Parking"
+        EVENT_VENUE = "event_venue", "Function hall / events"
+        OTHER = "other", "Other"
+
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=80)
     legal_name = models.CharField(max_length=255, blank=True)
@@ -16,6 +22,9 @@ class Organization(SoftDeleteModel):
     website = models.URLField(blank=True)
     tax_id = models.CharField(max_length=32, blank=True, help_text="e.g. GSTIN")
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    business_type = models.CharField(
+        max_length=24, choices=BusinessType.choices, default=BusinessType.OTHER,
+        help_text="The organization's main kind of business; it picks the illustration on its site.")
 
     scope_org_field = "id"
     scope_branch_field = None

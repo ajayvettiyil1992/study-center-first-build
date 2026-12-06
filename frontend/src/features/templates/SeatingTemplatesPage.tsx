@@ -68,11 +68,11 @@ export function SeatingTemplatesPage() {
         </Select>
       </Toolbar>
       {templates.isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-64" />)}</div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-64" />)}</div>
       ) : !templates.data?.length ? (
         <Card><EmptyState title="No templates found" /></Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {templates.data.map((t) => (
             <Card key={t.id} className="flex flex-col overflow-hidden">
               <div className="border-b bg-slate-50 p-2">
@@ -300,7 +300,7 @@ function VersionsDialog({ template, onClose, colors }: { template: SeatingTempla
           <DialogTitle>{template?.name}: versions</DialogTitle>
           <DialogDescription>Versions are immutable. Rooms and events keep the version they were created from.</DialogDescription>
         </DialogHeader>
-        <div className="grid max-h-[65vh] gap-3 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 max-h-[65vh] gap-3 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
           {versions.data?.map((v) => (
             <div key={v.id} className="rounded-md border p-2">
               <LayoutPreview doc={v.document} categoryColors={colors} className="h-32 w-full rounded bg-slate-50" />

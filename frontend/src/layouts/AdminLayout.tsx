@@ -1,7 +1,6 @@
-import { CornerDownLeft, ExternalLink, GraduationCap, LayoutDashboard, LogOut, Menu, Search, User as UserIcon, X } from "lucide-react";
+import { CornerDownLeft, ExternalLink, LayoutDashboard, LayoutPanelLeft, LogOut, Menu, Search, User as UserIcon } from "lucide-react";
 import * as React from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BrandMark } from "@/components/brand";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,83 +12,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { NotificationBell } from "@/features/account/NotificationBell";
-import { can, useAuth } from "@/stores/auth";
-import { useSite } from "@/stores/site";
-import type { Me } from "@/types/api";
+import { useAuth } from "@/stores/auth";
 import { cn } from "@/utils/cn";
-import { ADMIN_NAV, type NavItem } from "./nav";
-
-function useVisibleNav() {
-  const user = useAuth((s) => s.user);
-  return React.useMemo(
-    () =>
-      ADMIN_NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.permission || can(user, i.permission)) })).filter((g) => g.items.length),
-    [user],
-  );
-}
-
-/** What the signed-in staff member manages, shown as the two context pills at the top of the sidebar. */
-function scopeOf(user: Me | null, siteOrg?: string) {
-  if (!user) return { org: "", branch: "" };
-  if (user.is_superuser) return { org: siteOrg ?? "All organizations", branch: "Platform admin" };
-  const orgs = Array.from(new Set(user.assignments.map((a) => a.organization.name)));
-  const branches = user.assignments.map((a) => a.branch?.name);
-  const allBranches = branches.some((b) => !b);
-  const named = Array.from(new Set(branches.filter(Boolean)));
-  return {
-    org: siteOrg ?? (orgs.length === 1 ? orgs[0] : `${orgs.length} organizations`),
-    branch: allBranches ? "All branches" : named.length === 1 ? named[0]! : `${named.length} branches`,
-  };
-}
-
-function ContextPill({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5">
-      <p className="text-[11px] font-medium text-slate-400">{label}</p>
-      <p className="truncate text-sm font-semibold text-white" title={value}>{value}</p>
-    </div>
-  );
-}
-
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const user = useAuth((s) => s.user);
-  const siteOrg = useSite((s) => s.site?.organization?.name);
-  const nav = useVisibleNav();
-  const scope = scopeOf(user, siteOrg);
-  return (
-    <nav className="flex h-full flex-col gap-5 overflow-y-auto px-4 pb-6 pt-5" aria-label="Admin">
-      <Link to="/" className="flex items-center gap-2 px-2 text-lg text-white">
-        <BrandMark className="min-w-0 text-white" iconClassName="text-blue-400" />
-      </Link>
-      <div className="space-y-2">
-        <ContextPill label="Organization" value={scope.org} />
-        <ContextPill label="Access" value={scope.branch} />
-      </div>
-      {nav.map((group) => (
-        <div key={group.section || "top"} className="space-y-0.5">
-          {group.section ? <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{group.section}</p> : null}
-          {group.items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/admin"}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 rounded-full px-3 py-2 text-sm font-medium transition-colors",
-                  isActive ? "bg-primary text-white shadow-sm" : "text-slate-300 hover:bg-white/5 hover:text-white",
-                )
-              }
-            >
-              <item.icon className="h-[18px] w-[18px]" />
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
-      ))}
-    </nav>
-  );
-}
+import type { NavItem } from "./nav";
+import { Sidebar, SidebarDrawer, useSidebarPrefs, useVisibleNav } from "./Sidebar";
 
 /** Top-bar "jump to" search over the admin screens (Ctrl/⌘ + K). */
 function JumpSearch() {
@@ -198,7 +124,7 @@ export function UserMenu() {
         </DropdownMenuItem>
         {user.is_staff_member ? (
           <DropdownMenuItem onSelect={() => navigate("/admin")}>
-            <GraduationCap /> Admin dashboard
+            <LayoutPanelLeft /> Admin dashboard
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />
@@ -217,27 +143,28 @@ export function UserMenu() {
 
 export function AdminLayout() {
   const [open, setOpen] = React.useState(false);
+  const [prefs, setPrefs] = useSidebarPrefs();
+  const menuButton = React.useRef<HTMLButtonElement>(null);
   const location = useLocation();
   React.useEffect(() => setOpen(false), [location.pathname]);
+  const toggleSection = (section: string) =>
+    setPrefs((p) => ({ ...p, closed: p.closed.includes(section) ? p.closed.filter((x) => x !== section) : [...p.closed, section] }));
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="sticky top-0 hidden h-screen w-[17rem] shrink-0 bg-sidebar lg:block">
-        <Sidebar />
+      <aside className={cn("bg-paper-dark sticky top-0 hidden h-screen shrink-0 lg:block", prefs.rail ? "w-[4.5rem]" : "w-[16.5rem]")}>
+        <Sidebar
+          rail={prefs.rail}
+          onToggleRail={() => setPrefs((p) => ({ ...p, rail: !p.rail }))}
+          closed={prefs.closed}
+          onToggleSection={toggleSection}
+        />
       </aside>
-      {open ? (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-950/50" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-sidebar">
-            <button className="absolute right-3 top-5 text-slate-400" onClick={() => setOpen(false)} aria-label="Close menu">
-              <X className="h-5 w-5" />
-            </button>
-            <Sidebar onNavigate={() => setOpen(false)} />
-          </aside>
-        </div>
-      ) : null}
+      <SidebarDrawer open={open} onOpenChange={setOpen} returnFocusTo={menuButton}>
+        <Sidebar onNavigate={() => setOpen(false)} closed={prefs.closed} onToggleSection={toggleSection} />
+      </SidebarDrawer>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-xl sm:px-6">
-          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+          <Button ref={menuButton} variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
             <Menu />
           </Button>
           <JumpSearch />

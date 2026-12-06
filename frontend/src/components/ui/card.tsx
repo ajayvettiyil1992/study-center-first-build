@@ -4,7 +4,7 @@ import { cn } from "@/utils/cn";
 type DivProps = React.HTMLAttributes<HTMLDivElement>;
 
 export const Card = ({ className, ...p }: DivProps) => (
-  <div className={cn("rounded-2xl border bg-card text-card-foreground shadow-tier1", className)} {...p} />
+  <div className={cn("rounded-3xl border border-black/[0.05] bg-card text-card-foreground shadow-tier1", className)} {...p} />
 );
 export const CardHeader = ({ className, ...p }: DivProps) => (
   <div className={cn("flex flex-col space-y-1.5 p-5", className)} {...p} />

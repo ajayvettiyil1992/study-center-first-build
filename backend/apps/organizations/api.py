@@ -15,7 +15,7 @@ class OrganizationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organization
         fields = [
-            "id", "name", "slug", "legal_name", "email", "phone", "website", "tax_id", "status",
+            "id", "name", "slug", "legal_name", "email", "phone", "website", "tax_id", "status", "business_type",
             "branch_count", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]

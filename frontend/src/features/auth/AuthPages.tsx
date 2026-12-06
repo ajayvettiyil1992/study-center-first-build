@@ -1,7 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Check, Eye, EyeOff } from "lucide-react";
-import { BrandMark } from "@/components/brand";
-import { useBranding } from "@/stores/site";
+import { Eye, EyeOff } from "lucide-react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -10,61 +8,63 @@ import { applyServerErrors, Field, FormError } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/stores/auth";
+import { useBranding } from "@/stores/site";
 import type { Me } from "@/types/api";
+import { BookingStory } from "./BookingStory";
+import { HairlineBackdrop } from "@/components/hairline/HairlineBackdrop";
 
-const PERKS = ["Live seat availability in real time", "Instant QR check-in at reception", "Flexible hourly, daily and monthly passes"];
+function HallPanel({ fallback }: { fallback: { title: string; body: string } }) {
+  // The organization's own words from Site & branding come first; the page's lines are the fallback.
+  const brand = useBranding();
+  const photo = brand.signin_photo_url;
+  const headline = (brand.hero_title ?? "").trim() || fallback.title;
+  const body = (brand.tagline ?? "").trim() || fallback.body;
+  return (
+    <aside className="relative hidden min-h-[38rem] flex-col overflow-hidden rounded-3xl bg-sidebar p-8 text-white lg:col-span-7 lg:flex xl:p-10">
+      {photo ? (
+        <>
+          <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+          <div className="absolute inset-0 bg-gradient-to-b from-sidebar/40 via-sidebar/80 to-sidebar" />
+        </>
+      ) : null}
+      <h2 className="relative max-w-lg text-balance text-[2rem] font-medium leading-[1.1] tracking-[-0.03em]">{headline}</h2>
+      <p className="relative mt-2 max-w-md text-pretty text-[15px] leading-relaxed text-white/60">{body}</p>
+      <div className="relative mt-8 flex flex-1 items-center justify-center">
+        <BookingStory className="h-auto w-full" />
+      </div>
+    </aside>
+  );
+}
 
-function AuthShell({ title, description, children, footer }: { title: string; description: string; children: React.ReactNode; footer: React.ReactNode }) {
+function AuthShell({ title, description, aside, children, footer }: {
+  title: string;
+  description: string;
+  aside: { title: string; body: string };
+  children: React.ReactNode;
+  footer: React.ReactNode;
+}) {
   const brand = useBranding();
   return (
-    <div className="grid min-h-[calc(100vh-4rem)] lg:grid-cols-2">
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-primary via-primary to-slate-900 px-12 py-14 text-white lg:flex lg:flex-col">
-        <div className="bg-dots pointer-events-none absolute inset-0 opacity-40 [--primary:0_0%_100%]" aria-hidden="true" />
-        <div className="pointer-events-none absolute -right-20 top-10 h-80 w-80 animate-blob rounded-full bg-sky-400/30 blur-3xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-24 left-10 h-96 w-96 animate-blob rounded-full bg-violet-500/30 blur-3xl [animation-delay:-7s]" aria-hidden="true" />
-        <div className="relative flex items-center gap-3 text-lg font-semibold">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15"><BrandMark showName={false} iconClassName="h-6 w-6 text-white" /></span>
-          {brand.name}
-        </div>
-        <div className="stagger-in relative my-auto max-w-lg space-y-6 py-10">
-          <h2 className="text-5xl font-bold leading-[1.05] tracking-display">Your seat is waiting.</h2>
-          <p className="text-lg text-white/80">{brand.tagline || "Quiet study spaces, exact-seat booking and instant check-in, all in one place."}</p>
-          <ul className="stagger-in space-y-3">
-            {PERKS.map((p) => (
-              <li key={p} className="flex items-center gap-3 rounded-full border border-white/15 bg-white/10 px-4 py-2.5 font-medium backdrop-blur transition-colors hover:bg-white/15">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-400 text-slate-900"><Check className="h-4 w-4" /></span>
-                {p}
-              </li>
-            ))}
-          </ul>
-          <div className="animate-float rounded-3xl border border-white/15 bg-white/10 p-4 backdrop-blur" aria-hidden="true">
-            <div className="mb-3 flex items-center justify-between text-xs font-semibold uppercase tracking-[0.12em]">
-              <span className="flex items-center gap-2"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" /><span className="relative h-2 w-2 rounded-full bg-emerald-400" /></span> Live seat map</span>
-              <span className="normal-case tracking-normal text-white/70">Silent hall</span>
-            </div>
-            <div className="grid grid-cols-4 gap-2 text-center text-sm font-semibold">
-              <span className="rounded-full border border-emerald-300/60 bg-emerald-500/30 py-2">A1</span>
-              <span className="animate-ring-pulse rounded-full border border-white/60 bg-white/30 py-2 [--primary:0_0%_100%]">A2</span>
-              <span className="animate-pulse rounded-full border border-dashed border-amber-300/80 bg-amber-400/30 py-2">B1</span>
-              <span className="rounded-full border border-white/10 bg-white/5 py-2 text-white/50">B2</span>
-            </div>
+    <div className="relative isolate overflow-hidden">
+    <HairlineBackdrop figure="comb" className="-bottom-56 -left-40 w-[44rem]" />
+    <div className="pointer-events-none relative mx-auto grid min-h-[calc(100svh-4rem-1px)] w-full max-w-7xl grid-cols-1 gap-12 px-5 py-10 sm:px-8 lg:grid-cols-12 lg:py-12 [&>aside]:pointer-events-auto">
+      <section className="pointer-events-none flex items-center lg:col-span-5">
+        <div className="pointer-events-auto w-full max-w-md">
+          <h1 className="text-balance text-[2.25rem] font-medium leading-[1.1] tracking-[-0.03em] lg:text-[2.75rem]">{title}</h1>
+          <p className="mt-3 text-[15px] text-muted-foreground">{description}</p>
+          <div className="mt-8">{children}</div>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.07] pt-5 text-sm text-muted-foreground">
+            <p>{footer}</p>
+            {brand.support_email ? (
+              <a href={`mailto:${brand.support_email}`} className="rounded-md outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">
+                Need help?
+              </a>
+            ) : null}
           </div>
         </div>
-        <p className="relative text-sm text-white/60">© {new Date().getFullYear()} {brand.name}</p>
-      </aside>
-      <div className="flex items-center justify-center px-4 py-12 sm:px-8">
-        <div className="w-full max-w-md animate-fade-up rounded-3xl border bg-card p-7 shadow-tier2 [animation-delay:120ms] sm:p-9">
-          <div className="mb-7 space-y-1.5">
-            <BrandMark showName={false} className="mb-4 lg:hidden" iconClassName="h-9 w-9" />
-            <h1 className="text-3xl font-bold tracking-headline">{title}</h1>
-            <p className="text-[15px] text-muted-foreground">{description}</p>
-          </div>
-          <div className="space-y-5">
-            {children}
-            <p className="text-center text-sm text-muted-foreground">{footer}</p>
-          </div>
-        </div>
-      </div>
+      </section>
+      <HallPanel fallback={aside} />
+    </div>
     </div>
   );
 }
@@ -75,7 +75,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttribut
   return (
     <div className="relative">
       <Input ref={ref} {...props} type={show ? "text" : "password"} className="pr-12" />
-      <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={show ? "Hide characters" : "Show characters"}>
+      <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary" aria-label={show ? "Hide characters" : "Show characters"}>
         {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
     </div>
@@ -111,14 +111,16 @@ export function LoginPage() {
     }
   });
 
+  const brand = useBranding();
   return (
     <AuthShell
-      title="Welcome back"
-      description="Sign in to book and manage your seats."
+      title={`Sign in to ${brand.name}`}
+      description="Use the email you book with"
+      aside={{ title: "Seats and spots you can book online", body: "Sign in to see your passes, book a spot or renew a membership." }}
       footer={
         <>
           New here?{" "}
-          <Link to="/register" className="font-medium text-primary hover:underline">
+          <Link to="/register" className="font-medium text-foreground underline decoration-black/20 underline-offset-4 transition-colors duration-150 hover:decoration-foreground">
             Create an account
           </Link>
         </>
@@ -132,8 +134,8 @@ export function LoginPage() {
         <Field label="Password" htmlFor="password" error={form.formState.errors.password?.message}>
           <PasswordInput id="password" autoComplete="current-password" {...form.register("password")} aria-invalid={!!form.formState.errors.password} />
         </Field>
-        <Button type="submit" size="lg" className="w-full shadow-tier2" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Signing in…" : <>Sign in <ArrowRight /></>}
+        <Button type="submit" size="lg" className="mt-2 w-full" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting ? "Signing in…" : "Sign in"}
         </Button>
       </form>
     </AuthShell>
@@ -174,11 +176,12 @@ export function RegisterPage() {
   return (
     <AuthShell
       title="Create your account"
-      description="Book study seats, memberships and events."
+      description="Book seats, spots, memberships and events"
+      aside={{ title: "Seats and spots you can book online", body: "Create an account to pick an exact spot, pay online and check in with a code." }}
       footer={
         <>
           Already registered?{" "}
-          <Link to="/login" className="font-medium text-primary hover:underline">
+          <Link to="/login" className="font-medium text-foreground underline decoration-black/20 underline-offset-4 transition-colors duration-150 hover:decoration-foreground">
             Sign in
           </Link>
         </>
@@ -201,8 +204,8 @@ export function RegisterPage() {
         <Field label="Confirm password" htmlFor="confirm" error={err.confirm?.message}>
           <Input id="confirm" type="password" autoComplete="new-password" {...form.register("confirm")} />
         </Field>
-        <Button type="submit" size="lg" className="w-full shadow-tier2" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Creating account…" : <>Create account <ArrowRight /></>}
+        <Button type="submit" size="lg" className="mt-2 w-full" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting ? "Creating account…" : "Create account"}
         </Button>
       </form>
     </AuthShell>

@@ -16,7 +16,7 @@ export function NotificationBell() {
   return (
     <Button variant="ghost" size="icon" className="rounded-full bg-muted/60 hover:bg-muted" asChild aria-label={n ? `${n} unread notifications` : "Notifications"}>
       <Link to="/account/notifications" className="relative">
-        <Bell className={n ? "origin-top animate-wiggle" : undefined} />
+        <Bell />
         {n ? <span className="absolute right-1 top-1 flex animate-pop h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white">{n > 9 ? "9+" : n}</span> : null}
       </Link>
     </Button>

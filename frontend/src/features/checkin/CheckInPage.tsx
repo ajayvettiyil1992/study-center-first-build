@@ -143,7 +143,7 @@ export function CheckInPage() {
   return (
     <>
       <PageHeader title="Check-in" description="Scan a customer's booking, membership or event pass." crumbs={[{ label: "Admin", to: "/admin" }, { label: "Check-in" }]} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <Card><CardContent className="p-4"><Scanner onToken={scan} paused={busy || !!result} /></CardContent></Card>
           <Card>

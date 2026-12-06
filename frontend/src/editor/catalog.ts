@@ -1,7 +1,10 @@
 import {
   Armchair,
   Archive,
+  Bike,
+  Car,
   Circle,
+  Columns2,
   DoorOpen,
   Minus,
   PanelTop,
@@ -10,15 +13,16 @@ import {
   SquareStack,
   Table,
   Type,
+  Waypoints,
   type LucideIcon,
 } from "lucide-react";
-import type { LayoutObject, ObjectProperties, ObjectType } from "./types";
+import { isBookable, type LayoutObject, type ObjectProperties, type ObjectType } from "./types";
 
 export interface CatalogItem {
   key: string;
   type: ObjectType;
   label: string;
-  group: "Seats" | "Furniture" | "Structure" | "Annotation";
+  group: "Seats" | "Parking" | "Furniture" | "Structure" | "Annotation";
   icon: LucideIcon;
   width: number;
   height: number;
@@ -31,6 +35,10 @@ export const CATALOG: CatalogItem[] = [
   { key: "seat-premium", type: "seat", label: "Premium seat", group: "Seats", icon: Armchair, width: 70, height: 70, properties: { category: "premium", tier: "premium", hasPowerSocket: true } },
   { key: "seat-cubicle", type: "seat", label: "Cubicle seat", group: "Seats", icon: SquareStack, width: 80, height: 80, properties: { category: "private_cubicle", tier: "premium", hasPowerSocket: true } },
   { key: "seat-exam", type: "seat", label: "Exam seat", group: "Seats", icon: Armchair, width: 60, height: 60, properties: { category: "examination" } },
+  { key: "bay-car", type: "parking_bay", label: "Car bay", group: "Parking", icon: Car, width: 250, height: 500, properties: { vehicle: "car", category: "car_bay" } },
+  { key: "bay-two-wheeler", type: "parking_bay", label: "Two-wheeler bay", group: "Parking", icon: Bike, width: 100, height: 200, properties: { vehicle: "two_wheeler", category: "two_wheeler_bay" } },
+  { key: "lane", type: "lane", label: "Drive lane", group: "Parking", icon: Waypoints, width: 1000, height: 550 },
+  { key: "pillar", type: "pillar", label: "Pillar", group: "Parking", icon: Columns2, width: 60, height: 60 },
   { key: "desk", type: "desk", label: "Desk", group: "Furniture", icon: RectangleHorizontal, width: 120, height: 60 },
   { key: "chair", type: "chair", label: "Chair", group: "Furniture", icon: Square, width: 45, height: 45 },
   { key: "table", type: "table", label: "Table", group: "Furniture", icon: Table, width: 180, height: 90 },
@@ -57,6 +65,9 @@ export const TYPE_LABEL: Record<ObjectType, string> = {
   partition: "Partition",
   cabinet: "Cabinet",
   label: "Label",
+  parking_bay: "Parking bay",
+  lane: "Drive lane",
+  pillar: "Pillar",
 };
 
 let counter = 0;
@@ -79,6 +90,6 @@ export function createFromCatalog(item: CatalogItem, cx: number, cy: number, sea
   };
   if (item.properties) obj.properties = { ...item.properties };
   if (item.text) obj.label = item.text;
-  if (item.type === "seat") obj.seatNumber = seatNumber ?? "S01";
+  if (isBookable(obj)) obj.seatNumber = seatNumber ?? (obj.type === "parking_bay" ? "P01" : "S01");
   return obj;
 }

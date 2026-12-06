@@ -31,6 +31,9 @@ export interface Me {
   assignments: Assignment[];
 }
 
+/** An organization's main kind of business: it picks the illustrations on its site. */
+export type BusinessType = "study_center" | "parking" | "event_venue" | "other";
+
 export interface Organization {
   id: UUID;
   name: string;
@@ -41,6 +44,7 @@ export interface Organization {
   website: string;
   tax_id: string;
   status: "active" | "suspended";
+  business_type: BusinessType;
   branch_count: number;
   created_at: string;
   updated_at: string;
@@ -98,6 +102,7 @@ export type RoomCategory =
   | "exam_hall"
   | "classroom"
   | "conference"
+  | "parking"
   | "other";
 
 export interface Room {

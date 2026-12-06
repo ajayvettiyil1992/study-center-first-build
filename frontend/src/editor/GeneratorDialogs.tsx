@@ -7,6 +7,7 @@ import { previewGrid, type Scheme } from "@/features/spaces/numbering";
 import type { SeatCategory } from "@/types/api";
 import { generateSeatGrid, renumberSeats, type GridSpec } from "./operations";
 import { useEditor } from "./store";
+import { BAY_CATEGORY, PARKING_CATEGORIES, isBookable, type Vehicle } from "./types";
 
 function Num({ label, value, onChange, min = 0, max = 100000 }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number }) {
   return (
@@ -39,19 +40,35 @@ function PatternFields({ p, set }: { p: { scheme: Scheme; prefix: string; paddin
   );
 }
 
-export function GridGeneratorDialog({ open, onOpenChange, categories }: { open: boolean; onOpenChange: (o: boolean) => void; categories: SeatCategory[] }) {
-  const [spec, setSpec] = React.useState<GridSpec>({
-    rows: 4, columns: 6, originX: 60, originY: 60, seatWidth: 60, seatHeight: 60, spacingX: 30, spacingY: 60,
-    scheme: "row_letter", prefix: "", padding: 2, start: 1, startRow: 0, rotation: 0,
-    properties: { category: "standard", tier: "standard", hasPowerSocket: false },
-  });
+const SEAT_GRID: GridSpec = {
+  rows: 4, columns: 6, originX: 60, originY: 60, seatWidth: 60, seatHeight: 60, spacingX: 30, spacingY: 60,
+  scheme: "row_letter", prefix: "", padding: 2, start: 1, startRow: 0, rotation: 0,
+  properties: { category: "standard", tier: "standard", hasPowerSocket: false },
+};
+/** Bays sit side by side sharing their painted lines, one row facing the lane. */
+const BAY_GRID: Record<Vehicle, GridSpec> = {
+  car: {
+    type: "parking_bay", rows: 1, columns: 8, originX: 0, originY: 0, seatWidth: 250, seatHeight: 500, spacingX: 0, spacingY: 600,
+    scheme: "sequential", prefix: "P", padding: 2, start: 1, startRow: 0, rotation: 0, properties: { vehicle: "car", category: BAY_CATEGORY.car },
+  },
+  two_wheeler: {
+    type: "parking_bay", rows: 1, columns: 12, originX: 0, originY: 0, seatWidth: 100, seatHeight: 200, spacingX: 0, spacingY: 400,
+    scheme: "sequential", prefix: "T", padding: 2, start: 1, startRow: 0, rotation: 0, properties: { vehicle: "two_wheeler", category: BAY_CATEGORY.two_wheeler },
+  },
+};
+
+export function GridGeneratorDialog({ open, onOpenChange, categories, mode = "seats" }: { open: boolean; onOpenChange: (o: boolean) => void; categories: SeatCategory[]; mode?: "seats" | "parking" }) {
+  const parking = mode === "parking";
+  const [spec, setSpec] = React.useState<GridSpec>(parking ? BAY_GRID.car : SEAT_GRID);
+  React.useEffect(() => { setSpec(parking ? BAY_GRID.car : SEAT_GRID); }, [parking]);
+  const noun = parking ? "bays" : "seats";
   const set = (patch: Partial<GridSpec>) => setSpec((s) => ({ ...s, ...patch }));
   const doc = useEditor((s) => s.doc);
   const preview = previewGrid(spec, Math.min(spec.rows, 5), Math.min(spec.columns, 8));
   const totalW = spec.columns * spec.seatWidth + (spec.columns - 1) * spec.spacingX;
   const totalH = spec.rows * spec.seatHeight + (spec.rows - 1) * spec.spacingY;
   const fits = spec.originX + totalW <= doc.room.width && spec.originY + totalH <= doc.room.height;
-  const existing = new Set(doc.objects.filter((o) => o.type === "seat").map((o) => o.seatNumber?.toUpperCase()));
+  const existing = new Set(doc.objects.filter(isBookable).map((o) => o.seatNumber?.toUpperCase()));
   const clashes = previewGrid(spec, spec.rows, spec.columns).flat().filter((n) => existing.has(n.toUpperCase()));
 
   return (
@@ -59,45 +76,61 @@ export function GridGeneratorDialog({ open, onOpenChange, categories }: { open: 
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>Row &amp; column generator</DialogTitle>
-          <DialogDescription>Adds a grid of seats. Dimensions in centimetres from the room's top-left corner.</DialogDescription>
+          <DialogDescription>
+            {parking ? "Adds rows of parking bays, each opening towards the top of the plan unless you turn them. " : "Adds a grid of seats. "}
+            Dimensions in centimetres from the room's top-left corner.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Num label="Rows" value={spec.rows} min={1} max={50} onChange={(v) => set({ rows: v })} />
           <Num label="Columns" value={spec.columns} min={1} max={50} onChange={(v) => set({ columns: v })} />
           <Num label="Start X" value={spec.originX} onChange={(v) => set({ originX: v })} />
           <Num label="Start Y" value={spec.originY} onChange={(v) => set({ originY: v })} />
-          <Num label="Seat width" value={spec.seatWidth} min={10} onChange={(v) => set({ seatWidth: v })} />
-          <Num label="Seat depth" value={spec.seatHeight} min={10} onChange={(v) => set({ seatHeight: v })} />
+          <Num label={parking ? "Bay width" : "Seat width"} value={spec.seatWidth} min={10} onChange={(v) => set({ seatWidth: v })} />
+          <Num label={parking ? "Bay length" : "Seat depth"} value={spec.seatHeight} min={10} onChange={(v) => set({ seatHeight: v })} />
           <Num label="Gap between columns" value={spec.spacingX} onChange={(v) => set({ spacingX: v })} />
           <Num label="Gap between rows" value={spec.spacingY} onChange={(v) => set({ spacingY: v })} />
-          <div className="space-y-1">
-            <Label className="text-xs">Category</Label>
-            <Select value={spec.properties.category} aria-label="Category"
-              onChange={(e) => {
-                const cat = categories.find((c) => c.code === e.target.value);
-                set({ properties: { ...spec.properties, category: e.target.value, tier: cat?.is_premium ? "premium" : "standard" } });
-              }}>
-              {categories.map((c) => <option key={c.id} value={c.code}>{c.name}</option>)}
-            </Select>
-          </div>
+          {parking ? (
+            <div className="space-y-1">
+              <Label className="text-xs">Vehicle</Label>
+              <Select value={spec.properties.vehicle ?? "car"} aria-label="Vehicle"
+                onChange={(e) => { const v = e.target.value as Vehicle; setSpec({ ...BAY_GRID[v], originX: spec.originX, originY: spec.originY, rows: spec.rows }); }}>
+                <option value="car">Car</option>
+                <option value="two_wheeler">Two-wheeler</option>
+              </Select>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <Label className="text-xs">Category</Label>
+              <Select value={spec.properties.category} aria-label="Category"
+                onChange={(e) => {
+                  const cat = categories.find((c) => c.code === e.target.value);
+                  set({ properties: { ...spec.properties, category: e.target.value, tier: cat?.is_premium ? "premium" : "standard" } });
+                }}>
+                {categories.filter((c) => !PARKING_CATEGORIES.has(c.code)).map((c) => <option key={c.id} value={c.code}>{c.name}</option>)}
+              </Select>
+            </div>
+          )}
           <div className="space-y-1">
             <Label className="text-xs">Facing</Label>
             <Select value={spec.rotation} onChange={(e) => set({ rotation: Number(e.target.value) })} aria-label="Facing">
-              <option value={0}>Up (towards top wall)</option>
+              <option value={0}>{parking ? "Opens up (lane above)" : "Up (towards top wall)"}</option>
               <option value={90}>Right</option>
               <option value={180}>Down</option>
               <option value={270}>Left</option>
             </Select>
           </div>
-          <label className="flex items-end gap-2 pb-2 text-sm sm:col-span-2">
-            <input type="checkbox" checked={!!spec.properties.hasPowerSocket} onChange={(e) => set({ properties: { ...spec.properties, hasPowerSocket: e.target.checked } })} />
-            Power socket at every seat
-          </label>
+          {parking ? null : (
+            <label className="flex items-end gap-2 pb-2 text-sm sm:col-span-2">
+              <input type="checkbox" checked={!!spec.properties.hasPowerSocket} onChange={(e) => set({ properties: { ...spec.properties, hasPowerSocket: e.target.checked } })} />
+              Power socket at every seat
+            </label>
+          )}
         </div>
         <PatternFields p={spec} set={set} />
         <div className="rounded-md border bg-muted/30 p-3">
           <p className="mb-2 text-xs text-muted-foreground">
-            {spec.rows * spec.columns} seats · block {(totalW / 100).toFixed(2)} × {(totalH / 100).toFixed(2)} m
+            {spec.rows * spec.columns} {noun} · block {(totalW / 100).toFixed(2)} × {(totalH / 100).toFixed(2)} m
             {!fits ? <span className="ml-2 font-medium text-amber-700">Extends beyond the room</span> : null}
             {clashes.length ? <span className="ml-2 font-medium text-destructive">{clashes.length} number(s) already used: {clashes.slice(0, 5).join(", ")}</span> : null}
           </p>
@@ -117,7 +150,7 @@ export function GridGeneratorDialog({ open, onOpenChange, categories }: { open: 
               onOpenChange(false);
             }}
           >
-            Add {spec.rows * spec.columns} seats
+            Add {spec.rows * spec.columns} {noun}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -130,8 +163,8 @@ export function RenumberDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const [tolerance, setTolerance] = React.useState(30);
   const selected = useEditor((s) => s.selected);
   const doc = useEditor((s) => s.doc);
-  const selectedSeats = doc.objects.filter((o) => o.type === "seat" && selected.includes(o.id));
-  const target = selectedSeats.length ? selectedSeats : doc.objects.filter((o) => o.type === "seat");
+  const selectedSeats = doc.objects.filter((o) => isBookable(o) && selected.includes(o.id));
+  const target = selectedSeats.length ? selectedSeats : doc.objects.filter(isBookable);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">

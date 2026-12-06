@@ -11,6 +11,7 @@ import logging
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -81,7 +82,7 @@ def create_order(user, kind: str, obj_id) -> tuple[Payment, dict]:
     checkout = {
         "payment": str(payment.id), "reference": payment.reference, "gateway": gateway.name,
         "order_id": payment.gateway_order_id, "amount": to_minor(payment.amount), "currency": payment.currency,
-        "name": "Smart Study Center", "description": info.title,
+        "name": settings.PLATFORM_NAME, "description": info.title,
         "prefill": {"name": user.full_name, "email": user.email, "contact": user.phone},
         **gateway.public_config(),
     }

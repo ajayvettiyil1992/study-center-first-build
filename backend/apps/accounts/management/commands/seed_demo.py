@@ -43,7 +43,7 @@ class Command(BaseCommand):
         branch, _ = Branch.objects.get_or_create(
             organization=org, slug="demo-branch",
             defaults={"name": "[DEMO] Sample Branch", "city": "Demo City", "status": Branch.Status.ACTIVE,
-                      "description": "Demonstration data — not a real study center."},
+                      "description": "Demonstration data — not a real venue."},
         )
         for weekday in range(7):
             OperatingHours.objects.get_or_create(

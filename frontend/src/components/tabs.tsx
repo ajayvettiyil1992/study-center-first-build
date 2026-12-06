@@ -12,7 +12,7 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
           aria-selected={value === i.value}
           onClick={() => onChange(i.value)}
           className={cn(
-            "rounded-full px-4 py-1.5 text-sm font-semibold transition-all duration-200",
+            "rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-150",
             value === i.value ? "bg-card text-primary shadow-tier1" : "text-muted-foreground hover:text-foreground",
           )}
         >

@@ -57,12 +57,12 @@ export function ProfilePage() {
       <Card className="mb-6 flex flex-wrap items-center gap-5 p-6">
         <Avatar name={user?.full_name ?? ""} className="h-16 w-16 bg-primary text-xl text-white" />
         <div className="min-w-0 flex-1">
-          <div className="text-xl font-bold tracking-headline">{user?.full_name}</div>
+          <div className="text-xl font-medium tracking-headline">{user?.full_name}</div>
           <div className="text-sm text-muted-foreground">{user?.email}{user?.phone ? ` · ${user.phone}` : ""}</div>
         </div>
         {user?.date_joined ? <span className="rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground">Member since {formatDate(user.date_joined)}</span> : null}
       </Card>
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader><CardTitle className="text-lg">Personal details</CardTitle><CardDescription>Email identifies your account and can't be changed here.</CardDescription></CardHeader>
           <CardContent>

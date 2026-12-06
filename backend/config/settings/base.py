@@ -153,7 +153,7 @@ CELERY_BEAT_SCHEDULE = {
 }
 
 # ── Organization sites (tenancy) ─────────────────────────────────
-PLATFORM_NAME = env("PLATFORM_NAME", default="Smart Study Center")
+PLATFORM_NAME = env("PLATFORM_NAME", default="Seats and Spots")
 # Organizations are served on <slug>.PLATFORM_DOMAIN; the bare domain is the platform's main site.
 PLATFORM_DOMAIN = env("PLATFORM_DOMAIN", default="localhost")
 PLATFORM_EXTRA_HOSTS = env.list("PLATFORM_EXTRA_HOSTS", default=["127.0.0.1", "testserver", "backend"])
@@ -178,7 +178,7 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Smart Study Center <no-reply@localhost>")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Seats and Spots <no-reply@localhost>")
 NOTIFICATION_CHANNELS = env.list("NOTIFICATION_CHANNELS", default=["in_app", "email"])
 WHATSAPP_PROVIDER = env("WHATSAPP_PROVIDER", default="")  # dotted path of a WhatsAppAdapter implementation
 
@@ -253,8 +253,8 @@ CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
 CORS_ALLOW_CREDENTIALS = True
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Smart Study Center Platform API",
-    "DESCRIPTION": "Management, booking and virtual design platform for study centers.",
+    "TITLE": "Seats and Spots Platform API",
+    "DESCRIPTION": "Management, booking and virtual design platform for venues with bookable seats and spots.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,

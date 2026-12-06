@@ -83,8 +83,10 @@ class SiteSettings(TimeStampedModel):
     hero_title = models.CharField(max_length=160, blank=True)
     hero_subtitle = models.CharField(max_length=300, blank=True)
     logo = models.ImageField(upload_to="branding/", blank=True)
+    signin_photo = models.ImageField(upload_to="branding/", blank=True,
+                                     help_text="A photo of the study hall, shown beside the sign-in form")
     primary_color = models.CharField(
-        max_length=7, default="#1d4ed8",
+        max_length=7, default="#2b36ff",
         validators=[RegexValidator(r"^#[0-9a-fA-F]{6}$", "Use a hex colour like #1d4ed8.")])
     support_email = models.EmailField(blank=True)
     support_phone = models.CharField(max_length=30, blank=True)

@@ -87,7 +87,7 @@ function EventForm({ initial, onDone }: { initial?: StudyEvent; onDone: () => vo
   return (
     <form onSubmit={submit} className="space-y-3">
       <FormError message={err} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Title" className="sm:col-span-2"><Input value={v.title} onChange={set("title")} required /></Field>
         <Field label="Room"><Select value={roomId} onChange={(e) => setRoomId(e.target.value)} disabled={!draft}><option value="">Select…</option>{rooms.map((r) => <option key={r.id} value={r.id}>{r.branch_name} · {r.number} {r.name}{r.layout_version ? "" : " (no seat plan)"}</option>)}</Select></Field>
         <Field label="Category"><Select value={v.category} onChange={set("category")}><option value="">None</option>{cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
@@ -292,7 +292,7 @@ function TemplateForm({ initial, onDone }: { initial?: EventTemplate; onDone: ()
   return (
     <form onSubmit={submit} className="space-y-3">
       <FormError message={err} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Template name"><Input value={v.name} onChange={set("name")} required /></Field>
         <Field label="Organization"><Select value={v.organization} onChange={set("organization")} disabled={!!initial}><option value="">Select…</option>{orgs.data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>
         <Field label="Event title"><Input value={v.title} onChange={set("title")} required /></Field>

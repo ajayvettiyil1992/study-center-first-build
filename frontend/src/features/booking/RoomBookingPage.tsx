@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Box, CalendarClock, Grid2x2, Loader2, Sparkles, Tag, Ticket, Zap } from "lucide-react";
+import { ArrowLeft, Box, CalendarClock, Car, Grid2x2, Loader2, Sparkles, Tag, Ticket, Zap } from "lucide-react";
 import * as React from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -10,12 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { LayoutDocument } from "@/editor/types";
+import { isBay, type LayoutDocument } from "@/editor/types";
 import { useCheckout } from "@/features/checkout/useCheckout";
 import { api, ApiError } from "@/services/api";
 import { useRoomLive } from "@/services/realtime";
 import { useAuth } from "@/stores/auth";
-import { LazyRoom3D } from "@/three/LazyRoom3D";
+import { LazyRoom3D, supportsWebGL } from "@/three/LazyRoom3D";
 import type { SeatStatus } from "@/three/scene";
 import type { PublicBranch } from "@/types/api";
 import type { Booking, DurationUnit, Quote, RoomAvailability } from "@/types/domain";
@@ -74,6 +74,7 @@ export function RoomBookingPage() {
   const location = useLocation();
   const qc = useQueryClient();
   const status = useAuth((s) => s.status);
+  const fromAccount = (location.state as { via?: string } | null)?.via === "account" && status === "authenticated";
   const branch = useQuery({ queryKey: ["public-branch", branchId], queryFn: () => api.get<PublicBranch>(`/public/branches/${branchId}/`, undefined, false) });
   const layout = useQuery({
     queryKey: ["public-room-layout", roomId],
@@ -90,7 +91,12 @@ export function RoomBookingPage() {
   const [promo, setPromo] = React.useState("");
   const [appliedPromo, setAppliedPromo] = React.useState("");
   const [selected, setSelected] = React.useState<string[]>([]); // seat ids
-  const [view, setView] = React.useState<"2d" | "3d">("2d");
+  const [vehicle, setVehicle] = React.useState("");
+  const [vehicleError, setVehicleError] = React.useState("");
+  // Open in 3D where there is room to turn it and the browser can draw it; phones keep the flat plan,
+  // whose taps do not fight the page's scrolling
+  const [view, setView] = React.useState<"2d" | "3d">(() =>
+    typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches && supportsWebGL() ? "3d" : "2d");
   const [booking, setBooking] = React.useState(false);
   const { pay, dialog } = useCheckout();
 
@@ -117,7 +123,7 @@ export function RoomBookingPage() {
   React.useEffect(() => {
     setSelected((cur) => {
       const next = cur.filter((id) => seatsById.get(id)?.status === "available");
-      if (next.length !== cur.length && cur.length) toast.info("A seat you picked is no longer free at this time and was removed.");
+      if (next.length !== cur.length && cur.length) toast.info("A space you picked is no longer free at this time and was removed.");
       return next.length === cur.length ? cur : next;
     });
   }, [seatsById]);
@@ -151,21 +157,34 @@ export function RoomBookingPage() {
     return seat.status === "event" ? "occupied" : seat.status;
   };
 
+  // A parking bay is booked for one vehicle: its number goes on the booking and the check-in pass
+  const bayKeys = React.useMemo(() => new Set((layout.data?.document.objects ?? []).filter(isBay).map((o) => o.id)), [layout.data]);
+  const parking = bayKeys.size > 0;
+  const noun = parking ? "bay" : "seat";
+  const nouns = selected.length > 1 ? `${noun}s` : noun;
+  const needsVehicle = selected.some((id) => bayKeys.has(seatsById.get(id)?.layout_key ?? ""));
+
   const confirm = async () => {
     if (!body) return;
     if (status !== "authenticated") {
       navigate("/login", { state: { from: location.pathname } });
       return;
     }
+    const plate = vehicle.trim().replace(/\s+/g, " ").toUpperCase();
+    if (needsVehicle && !plate) {
+      setVehicleError("Add the vehicle number for the bay");
+      document.getElementById("b-vehicle")?.focus();
+      return;
+    }
     setBooking(true);
     try {
-      const b = await api.post<Booking>("/my/bookings/", body);
+      const b = await api.post<Booking>("/my/bookings/", needsVehicle ? { ...body, vehicle_number: plate } : body);
       qc.invalidateQueries({ queryKey: ["availability", roomId] });
       if (b.status === "pending_payment") {
         const payment = await pay("booking", b.id);
-        if (payment?.status === "captured") toast.success("Payment received. Your seat is booked!");
-        else if (payment?.status === "refunded") toast.error("The seat was taken before your payment completed. You have been refunded in full.");
-        else toast.info("Your seats are held for a few minutes. Complete the payment from your booking.");
+        if (payment?.status === "captured") toast.success(`Payment received. Your ${noun} ${selected.length > 1 ? "are" : "is"} booked.`);
+        else if (payment?.status === "refunded") toast.error(`The ${noun} was taken before your payment completed. You have been refunded in full.`);
+        else toast.info(`Your ${nouns} ${selected.length > 1 ? "are" : "is"} held for a few minutes. Complete the payment from your booking.`);
       } else {
         toast.success("Booked! No payment needed.");
       }
@@ -197,22 +216,26 @@ export function RoomBookingPage() {
       {/* Header band */}
       <div className="border-b bg-card/60">
         <div className="container py-6">
-          <Link to={`/centers/${branchId}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> {branch.data.name}</Link>
+          {/* Started from the account: the seat screen needs the full width, so the way back is spelled out instead */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Link to={fromAccount ? `/account/book/${branchId}` : `/centers/${branchId}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> {branch.data.name}</Link>
+            {fromAccount ? <Link to="/account" className="text-sm font-medium text-primary hover:underline">Back to my account</Link> : null}
+          </div>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-headline sm:text-4xl">{room.name}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">Room {room.number} · {room.seat_count} seats · times shown in {tz}</p>
+              <h1 className="text-3xl font-medium tracking-headline sm:text-4xl">{room.name}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{parking ? "Area" : "Room"} {room.number} · {room.seat_count} {noun}s · times shown in {tz}</p>
             </div>
             <span className={cn("inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium",
               live === "live" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-border bg-muted text-muted-foreground")}>
-              <span className={cn("h-2 w-2 rounded-full", live === "live" ? "animate-pulse bg-emerald-500 motion-safe-pulse" : "bg-slate-400")} />
+              <span className={cn("h-2 w-2 rounded-full", live === "live" ? "animate-pulse bg-emerald-500 motion-safe-pulse" : "bg-muted-foreground")} />
               {live === "live" ? "Live availability" : live === "connecting" ? "Connecting…" : "Offline: refreshing manually"}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="container mt-6 grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_340px]">
+      <div className="container mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_340px]">
         {/* 1. When */}
         <Card className="h-fit">
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary"><CalendarClock className="h-4 w-4" /></span> When</CardTitle></CardHeader>
@@ -221,7 +244,7 @@ export function RoomBookingPage() {
               {UNITS.map((u) => (
                 <button key={u.value} type="button" role="radio" aria-checked={unit === u.value}
                   onClick={() => { setUnit(u.value); setQuantity(u.value === "hour" ? 2 : 1); }}
-                  className={cn("rounded-full px-3 py-2 text-xs font-semibold transition-all", unit === u.value ? "bg-card text-primary shadow-tier1" : "text-muted-foreground hover:text-foreground")}>
+                  className={cn("rounded-full px-3 py-2 text-xs font-medium transition-colors", unit === u.value ? "bg-card text-primary shadow-tier1" : "text-muted-foreground hover:text-foreground")}>
                   {u.label}
                 </button>
               ))}
@@ -267,7 +290,7 @@ export function RoomBookingPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex gap-1 rounded-full bg-muted p-1">
                 <button type="button" onClick={() => setView("2d")} aria-pressed={view === "2d"} className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold", view === "2d" ? "bg-card text-primary shadow-tier1" : "text-muted-foreground")}><Grid2x2 className="h-3.5 w-3.5" /> Floor plan</button>
-                <button type="button" onClick={() => setView("3d")} aria-pressed={view === "3d"} disabled={!doc} className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-50", view === "3d" ? "bg-card text-primary shadow-tier1" : "text-muted-foreground")}><Box className="h-3.5 w-3.5" /> 3D</button>
+                <button type="button" onClick={() => setView("3d")} aria-pressed={view === "3d"} disabled={!doc} className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-50", view === "3d" ? "bg-card text-primary shadow-tier1" : "text-muted-foreground")}><Box className="h-3.5 w-3.5" /> 3D view</button>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
                 {availability.isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" /> : null}
@@ -282,12 +305,12 @@ export function RoomBookingPage() {
               <div className={cn("bg-dots h-[56vh] min-h-[340px] rounded-2xl border bg-muted/40 p-3 transition-opacity", stale && "pointer-events-none opacity-50")} aria-busy={stale} data-testid="seat-map-frame" data-stale={stale ? "true" : "false"}>
                 <SeatMap doc={doc} stateOf={stateOf} onToggle={toggle} labelOf={(id) => {
                   const s = seatsByKey.get(id);
-                  return s ? `Seat ${s.seat_number}, ${s.category_name}${s.has_power_socket ? ", power socket" : ""}: ${selected.includes(s.id) ? "selected" : s.status}` : "Seat";
+                  return s ? `${parking ? "Bay" : "Seat"} ${s.seat_number}, ${s.category_name}${s.has_power_socket ? ", power socket" : ""}: ${selected.includes(s.id) ? "selected" : s.status}` : parking ? "Bay" : "Seat";
                 }} />
               </div>
             ) : (
-              <div className="h-[56vh] min-h-[340px]">
-                <LazyRoom3D doc={doc} seatStatus={seatStatus3d} showLegend onSeatClick={(id) => {
+              <div className={cn("h-[56vh] min-h-[340px] transition-opacity", stale && "pointer-events-none opacity-50")} aria-busy={stale}>
+                <LazyRoom3D doc={doc} seatStatus={seatStatus3d} onSeatClick={(id) => {
                   const s = seatsByKey.get(id);
                   if (s && (s.status === "available" || selected.includes(s.id))) toggle(id);
                 }} />
@@ -303,17 +326,26 @@ export function RoomBookingPage() {
             <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary"><Ticket className="h-4 w-4" /></span> Your booking</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               {!selectedSeats.length ? (
-                <div className="rounded-2xl border border-dashed p-4 text-center text-sm text-muted-foreground">Pick one or more green seats on the plan.</div>
+                <div className="rounded-2xl border border-dashed p-4 text-center text-sm text-muted-foreground">Pick one or more green {noun}s {view === "3d" ? (parking ? "in the car park" : "in the room") : "on the plan"}.</div>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {selectedSeats.map((s) => (
                     <span key={s!.id} className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-primary bg-primary/10 py-1 pl-3 pr-1 text-xs font-semibold text-primary">
                       {s!.seat_number} · {s!.category_name}{s!.has_power_socket ? <Zap className="h-3 w-3" /> : null}
-                      <button className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-primary/15" onClick={() => setSelected((c) => c.filter((x) => x !== s!.id))} aria-label={`Remove seat ${s!.seat_number}`}>×</button>
+                      <button className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-primary/15" onClick={() => setSelected((c) => c.filter((x) => x !== s!.id))} aria-label={`Remove ${noun} ${s!.seat_number}`}>×</button>
                     </span>
                   ))}
                 </div>
               )}
+              {needsVehicle ? (
+                <Field label="Vehicle number" htmlFor="b-vehicle" error={vehicleError || undefined} hint={vehicleError ? undefined : "Shown on your pass at the gate"}>
+                  <div className="relative">
+                    <Car className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id="b-vehicle" className="pl-9 uppercase" placeholder="KL 07 AB 1234" maxLength={20} autoComplete="off" value={vehicle}
+                      aria-invalid={!!vehicleError} onChange={(e) => { setVehicle(e.target.value); setVehicleError(""); }} />
+                  </div>
+                </Field>
+              ) : null}
               {status !== "authenticated" ? (
                 <p className="text-sm text-muted-foreground">Sign in to see the price and book.</p>
               ) : quote.isFetching && !quote.data ? (
@@ -335,7 +367,7 @@ export function RoomBookingPage() {
               <Button className="hidden w-full lg:inline-flex" size="lg" disabled={bookDisabled} onClick={confirm} data-testid="book-button">
                 {booking ? <Loader2 className="animate-spin" /> : <Sparkles />} {bookLabel}
               </Button>
-              {quote.data ? <p className="text-center text-xs text-muted-foreground">Seats are held for {quote.data.hold_minutes} minutes while you pay.</p> : null}
+              {quote.data ? <p className="text-center text-xs text-muted-foreground">{parking ? "Bays" : "Seats"} are held for {quote.data.hold_minutes} minutes while you pay.</p> : null}
             </CardContent>
           </Card>
         </div>
@@ -345,8 +377,8 @@ export function RoomBookingPage() {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 shadow-tier3 backdrop-blur lg:hidden">
         <div className="container flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <div className="truncate text-xs text-muted-foreground">{selectedSeats.length ? `${selectedSeats.length} seat${selectedSeats.length > 1 ? "s" : ""}: ${selectedSeats.map((s) => s!.seat_number).join(", ")}` : "No seat selected"}</div>
-            <div className="text-lg font-bold">{quote.data ? formatMoney(quote.data.total, quote.data.currency) : "—"}</div>
+            <div className="truncate text-xs text-muted-foreground">{selectedSeats.length ? `${selectedSeats.length} ${nouns}: ${selectedSeats.map((s) => s!.seat_number).join(", ")}` : `No ${noun} selected`}</div>
+            <div className="text-lg font-medium">{quote.data ? formatMoney(quote.data.total, quote.data.currency) : "—"}</div>
           </div>
           <Button size="lg" disabled={bookDisabled} onClick={confirm} data-testid="book-button-mobile">
             {booking ? <Loader2 className="animate-spin" /> : null} {status !== "authenticated" ? "Sign in" : "Book"}

@@ -7,7 +7,10 @@ export default {
   theme: {
     container: { center: true, padding: "1rem", screens: { "2xl": "1280px" } },
     extend: {
-      fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"] },
+      fontFamily: {
+        sans: ["Geist", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["Geist Mono", "ui-monospace", "monospace"],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -32,12 +35,12 @@ export default {
         },
       },
       borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 4px)", sm: "calc(var(--radius) - 8px)" },
-      // Stitch elevation tiers (slate-tinted, ultra-diffused).
+      // Paper elevation: a white top edge and a long, warm, soft drop (tier1 is the paper tile).
       boxShadow: {
-        tier1: "0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 6px 16px -4px rgba(15, 23, 42, 0.06)",
-        tier2: "0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 10px 25px -5px rgba(15, 23, 42, 0.08)",
-        tier3: "0 20px 25px -5px rgba(15, 23, 42, 0.10), 0 10px 10px -5px rgba(15, 23, 42, 0.04)",
-        glow: "0 0 0 4px rgba(29, 78, 216, 0.20)",
+        tier1: "inset 0 1px 0 #fff, 0 28px 46px -30px rgba(40, 34, 20, 0.35), 0 2px 4px rgba(40, 34, 20, 0.04)",
+        tier2: "inset 0 1px 0 #fff, 0 30px 50px -26px rgba(40, 34, 20, 0.4), 0 3px 8px rgba(40, 34, 20, 0.06)",
+        tier3: "0 24px 48px -16px rgba(40, 34, 20, 0.3), 0 4px 12px rgba(40, 34, 20, 0.08)",
+        glow: "0 0 0 4px hsl(var(--primary) / 0.2)",
       },
       letterSpacing: { display: "-0.03em", headline: "-0.025em" },
       // Motion system (all disabled under prefers-reduced-motion in index.css).

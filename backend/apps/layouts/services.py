@@ -13,7 +13,9 @@ from django.utils import timezone
 from apps.spaces.models import Room, Seat, SeatCategory
 
 from . import hooks
-from .document import SCHEMA_VERSION, ValidationReport, validate_for_publish, validate_structure
+from apps.spaces.models import PARKING_CATEGORY_CODES
+
+from .document import SCHEMA_VERSION, ValidationReport, category_of, is_bookable, validate_for_publish, validate_structure
 from .models import Layout, LayoutObject, LayoutVersion, SeatingTemplate, TemplateVersion
 
 UNIT_TO_CM = {"m": Decimal("100"), "ft": Decimal("30.48"), "cm": Decimal("1")}
@@ -68,11 +70,16 @@ def document_from_room(room: Room) -> dict:
         if not seat.layout_key:
             seat.layout_key = f"seat-{seat.pk.hex[:12]}"
             seat.save(update_fields=["layout_key", "updated_at"])
-        props = {"category": seat.category.code, "tier": seat.tier, "hasPowerSocket": seat.has_power_socket}
+        bay = seat.category.code in PARKING_CATEGORY_CODES
+        if bay:
+            props = {"category": seat.category.code,
+                     "vehicle": "two_wheeler" if seat.category.code == "two_wheeler_bay" else "car"}
+        else:
+            props = {"category": seat.category.code, "tier": seat.tier, "hasPowerSocket": seat.has_power_socket}
         if seat.zone_id:
             props["zone"] = seat.zone.code
         objects.append({
-            "id": seat.layout_key, "type": "seat", "seatNumber": seat.seat_number,
+            "id": seat.layout_key, "type": "parking_bay" if bay else "seat", "seatNumber": seat.seat_number,
             "x": float(seat.x), "y": float(seat.y), "width": float(seat.width), "height": float(seat.height),
             "rotation": float(seat.rotation), "properties": props,
         })
@@ -173,7 +180,7 @@ def publish(layout: Layout, user, notes: str = "") -> tuple[LayoutVersion, dict]
 
     categories = category_lookup(room.branch.organization_id)
     zones = {z.code: z for z in room.zones.all()}
-    seat_objs = {o["id"]: o for o in doc["objects"] if o["type"] == "seat"}
+    seat_objs = {o["id"]: o for o in doc["objects"] if is_bookable(o)}
     live = list(Seat.objects.select_for_update().filter(room=room))
     existing = {s.layout_key: s for s in live if s.layout_key}
 
@@ -186,7 +193,7 @@ def publish(layout: Layout, user, notes: str = "") -> tuple[LayoutVersion, dict]
 
     def apply_fields(seat: Seat, obj: dict) -> None:
         props = obj.get("properties", {})
-        cat = categories[props.get("category", "standard")]
+        cat = categories[category_of(obj)]
         seat.category = cat
         seat.x, seat.y = _d(obj["x"]), _d(obj["y"])
         seat.width, seat.height = _d(obj["width"]), _d(obj["height"])
@@ -258,7 +265,7 @@ def publish(layout: Layout, user, notes: str = "") -> tuple[LayoutVersion, dict]
 
 
 def _count_seats(document: dict) -> int:
-    return sum(1 for o in document.get("objects", []) if o.get("type") == "seat")
+    return sum(1 for o in document.get("objects", []) if is_bookable(o))
 
 
 @transaction.atomic
