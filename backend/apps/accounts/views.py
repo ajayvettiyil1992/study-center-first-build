@@ -58,6 +58,7 @@ def me_payload(user) -> dict:
     return {
         **UserSerializer(user).data,
         "is_staff_member": rbac.is_staff_member(user),
+        "has_password": user.has_usable_password(),
         "assignments": rbac.effective_permissions(user),
     }
 

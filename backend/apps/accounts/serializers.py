@@ -63,12 +63,13 @@ class LoginSerializer(serializers.Serializer):
 
 
 class ChangePasswordSerializer(serializers.Serializer):
-    current_password = serializers.CharField()
+    # Not needed by someone who has only ever signed in with Google: they are setting a first password.
+    current_password = serializers.CharField(required=False, allow_blank=True)
     new_password = serializers.CharField()
 
     def validate(self, attrs):
         user = self.context["request"].user
-        if not user.check_password(attrs["current_password"]):
+        if user.has_usable_password() and not user.check_password(attrs.get("current_password") or ""):
             raise serializers.ValidationError({"current_password": ["Current password is incorrect."]})
         password_validation.validate_password(attrs["new_password"], user)
         return attrs

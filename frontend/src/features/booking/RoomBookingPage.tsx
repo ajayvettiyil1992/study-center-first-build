@@ -75,10 +75,12 @@ export function RoomBookingPage() {
   const qc = useQueryClient();
   const status = useAuth((s) => s.status);
   const fromAccount = (location.state as { via?: string } | null)?.via === "account" && status === "authenticated";
-  const branch = useQuery({ queryKey: ["public-branch", branchId], queryFn: () => api.get<PublicBranch>(`/public/branches/${branchId}/`, undefined, false) });
+  // signed in, the token goes along: a space open to a list of people answers only them
+  const viewer = useAuth((s) => s.user?.id ?? "anonymous");
+  const branch = useQuery({ queryKey: ["public-branch", branchId, viewer], queryFn: () => api.get<PublicBranch>(`/public/branches/${branchId}/`) });
   const layout = useQuery({
-    queryKey: ["public-room-layout", roomId],
-    queryFn: () => api.get<{ room: { name: string; number: string; length: string; width: string; unit: string }; document: LayoutDocument; version_number: number }>(`/public/room-layouts/${roomId}/`, undefined, false),
+    queryKey: ["public-room-layout", roomId, viewer],
+    queryFn: () => api.get<{ room: { name: string; number: string; length: string; width: string; unit: string }; document: LayoutDocument; version_number: number }>(`/public/room-layouts/${roomId}/`),
     retry: false,
   });
   const tz = branch.data?.timezone ?? "Asia/Kolkata";

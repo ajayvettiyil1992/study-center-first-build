@@ -16,7 +16,7 @@ import { useAuth } from "@/stores/auth";
 
 const profileSchema = z.object({ full_name: z.string().min(2).max(150), phone: z.string().max(20) });
 const passwordSchema = z
-  .object({ current_password: z.string().min(1, "Required"), new_password: z.string().min(8, "At least 8 characters"), confirm: z.string() })
+  .object({ current_password: z.string(), new_password: z.string().min(8, "At least 8 characters"), confirm: z.string() })
   .refine((v) => v.new_password === v.confirm, { path: ["confirm"], message: "Passwords do not match" });
 
 export function ProfilePage() {
@@ -41,11 +41,18 @@ export function ProfilePage() {
       setProfileError(applyServerErrors(profile, e, ["full_name", "phone"]));
     }
   });
+  // Someone who has only signed in with Google has no password yet: they set one, with no current one to give.
+  const hasPassword = user?.has_password !== false;
   const savePw = pw.handleSubmit(async ({ confirm: _c, ...v }) => {
+    if (hasPassword && !v.current_password) {
+      pw.setError("current_password", { message: "Required" });
+      return;
+    }
     try {
       await api.post("/auth/change-password/", v);
       pw.reset();
-      toast.success("Password changed");
+      if (!hasPassword) await reloadMe();
+      toast.success(hasPassword ? "Password changed" : "Password set");
     } catch (e) {
       setPwError(applyServerErrors(pw, e, ["current_password", "new_password"]));
     }
@@ -76,14 +83,14 @@ export function ProfilePage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><ShieldCheck className="h-5 w-5 text-primary" /> Change password</CardTitle><CardDescription>Use at least 8 characters.</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><ShieldCheck className="h-5 w-5 text-primary" /> {hasPassword ? "Change password" : "Set a password"}</CardTitle><CardDescription>{hasPassword ? "Use at least 8 characters." : "You sign in with Google. Add a password to also sign in with your email. Use at least 8 characters."}</CardDescription></CardHeader>
           <CardContent>
             <form onSubmit={savePw} className="space-y-4" noValidate>
               <FormError message={pwError} />
-              <Field label="Current password" error={pw.formState.errors.current_password?.message}><Input type="password" autoComplete="current-password" {...pw.register("current_password")} /></Field>
+              {hasPassword ? <Field label="Current password" error={pw.formState.errors.current_password?.message}><Input type="password" autoComplete="current-password" {...pw.register("current_password")} /></Field> : null}
               <Field label="New password" error={pw.formState.errors.new_password?.message}><Input type="password" autoComplete="new-password" {...pw.register("new_password")} /></Field>
               <Field label="Confirm new password" error={pw.formState.errors.confirm?.message}><Input type="password" autoComplete="new-password" {...pw.register("confirm")} /></Field>
-              <Button type="submit" variant="outline" disabled={pw.formState.isSubmitting}>Update password</Button>
+              <Button type="submit" variant="outline" disabled={pw.formState.isSubmitting}>{hasPassword ? "Update password" : "Set password"}</Button>
             </form>
           </CardContent>
         </Card>

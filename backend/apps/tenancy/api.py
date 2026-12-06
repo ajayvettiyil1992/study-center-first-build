@@ -25,6 +25,12 @@ def _error(exc: services.DomainError):
                                "fields": {exc.field: [str(exc)]}}}, status=400)
 
 
+def google_enabled() -> bool:
+    from apps.accounts.google import enabled
+
+    return enabled()
+
+
 def branding_payload(org, request=None) -> dict:
     site = SiteSettings.objects.filter(organization=org).first() or SiteSettings(organization=org)
     def url(f):
@@ -55,12 +61,12 @@ class SiteView(APIView):
                              "branding": {"name": settings.PLATFORM_NAME, "tagline": "", "hero_title": "",
                                           "hero_subtitle": "", "logo_url": None, "primary_color": "#11105b",
                                           "support_email": "", "support_phone": "", "signin_photo_url": None},
-                             "platform_domain": settings.PLATFORM_DOMAIN})
+                             "platform_domain": settings.PLATFORM_DOMAIN, "google_sign_in": google_enabled()})
         return Response({
             "mode": "organization", "dedicated": bool(settings.DEDICATED_ORGANIZATION),
             "organization": {"id": str(org.id), "name": org.name, "slug": org.slug, "business_type": org.business_type},
             "branding": branding_payload(org, request), "primary_url": services.primary_url(org),
-            "platform_domain": settings.PLATFORM_DOMAIN,
+            "platform_domain": settings.PLATFORM_DOMAIN, "google_sign_in": google_enabled(),
         })
 
 

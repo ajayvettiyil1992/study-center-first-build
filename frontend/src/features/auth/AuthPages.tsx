@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff } from "lucide-react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { applyServerErrors, Field, FormError } from "@/components/forms";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { useBranding } from "@/stores/site";
 import type { Me } from "@/types/api";
 import { BookingStory } from "./BookingStory";
 import { HairlineBackdrop } from "@/components/hairline/HairlineBackdrop";
+import { GOOGLE_ERRORS, GoogleButton, OrDivider, useGoogleSignIn } from "./GoogleSignIn";
 
 function HallPanel({ fallback }: { fallback: { title: string; body: string } }) {
   // The organization's own words from Site & branding come first; the page's lines are the fallback.
@@ -83,7 +84,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttribut
 });
 PasswordInput.displayName = "PasswordInput";
 
-function landingFor(user: Me, from?: string) {
+export function landingFor(user: Me, from?: string) {
   if (from && from !== "/login") return from;
   return user.is_staff_member ? "/admin" : "/account";
 }
@@ -98,7 +99,12 @@ export function LoginPage() {
   const login = useAuth((s) => s.login);
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from;
-  const [formError, setFormError] = React.useState<string>();
+  const [params] = useSearchParams();
+  const googleError = params.get("google_error");
+  const [formError, setFormError] = React.useState<string | undefined>(
+    googleError ? GOOGLE_ERRORS[googleError] ?? GOOGLE_ERRORS.failed : undefined,
+  );
+  const google = useGoogleSignIn();
   const form = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: "", password: "" } });
 
   const onSubmit = form.handleSubmit(async (v) => {
@@ -126,6 +132,12 @@ export function LoginPage() {
         </>
       }
     >
+      {google ? (
+        <>
+          <GoogleButton label="Continue with Google" next={from && from !== "/login" ? from : undefined} />
+          <OrDivider />
+        </>
+      ) : null}
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <FormError message={formError} />
         <Field label="Email" htmlFor="email" error={form.formState.errors.email?.message}>
@@ -157,6 +169,7 @@ export function RegisterPage() {
   const register = useAuth((s) => s.register);
   const navigate = useNavigate();
   const [formError, setFormError] = React.useState<string>();
+  const google = useGoogleSignIn();
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: { full_name: "", email: "", phone: "", password: "", confirm: "" },
@@ -187,6 +200,12 @@ export function RegisterPage() {
         </>
       }
     >
+      {google ? (
+        <>
+          <GoogleButton label="Sign up with Google" />
+          <OrDivider />
+        </>
+      ) : null}
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <FormError message={formError} />
         <Field label="Full name" htmlFor="full_name" error={err.full_name?.message}>

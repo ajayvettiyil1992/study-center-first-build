@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Receipt, Trash2 } from "lucide-react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { ConfirmDialog, Dialog, DialogContent, DialogFooter, DialogHeader, Dialo
 import { Input, Select } from "@/components/ui/input";
 import { useList, useRemove, useSave } from "@/hooks/useResource";
 import { can, useAuth } from "@/stores/auth";
+import { TermsDialog } from "@/features/billing/TermsDialog";
 import type { Organization } from "@/types/api";
 import { formatDate } from "@/utils/format";
 
@@ -25,12 +26,14 @@ const schema = z.object({
   tax_id: z.string().max(32),
   status: z.enum(["active", "suspended"]),
   business_type: z.enum(["study_center", "parking", "event_venue", "other"]),
+  tenant_kind: z.enum(["organization", "individual"]),
 });
 type Values = z.infer<typeof schema>;
 const BUSINESS_LABEL: Record<string, string> = { study_center: "Study center", parking: "Parking", event_venue: "Function hall / events", other: "Other" };
-const FIELDS = ["name", "slug", "legal_name", "email", "phone", "website", "tax_id", "status", "business_type"] as const;
+const FIELDS = ["name", "slug", "legal_name", "email", "phone", "website", "tax_id", "status", "business_type", "tenant_kind"] as const;
 
 function OrganizationForm({ initial, onDone }: { initial?: Organization; onDone: () => void }) {
+  const superuser = !!useAuth((s) => s.user?.is_superuser);
   const save = useSave<Organization>("organizations");
   const [formError, setFormError] = React.useState<string>();
   const form = useForm<Values>({
@@ -39,6 +42,7 @@ function OrganizationForm({ initial, onDone }: { initial?: Organization; onDone:
       name: initial?.name ?? "", slug: initial?.slug ?? "", legal_name: initial?.legal_name ?? "",
       email: initial?.email ?? "", phone: initial?.phone ?? "", website: initial?.website ?? "",
       tax_id: initial?.tax_id ?? "", status: initial?.status ?? "active", business_type: initial?.business_type ?? "other",
+      tenant_kind: initial?.tenant_kind ?? "organization",
     },
   });
   const e = form.formState.errors;
@@ -71,6 +75,12 @@ function OrganizationForm({ initial, onDone }: { initial?: Organization; onDone:
             <option value="other">Other</option>
           </Select>
         </Field>
+        <Field label="Tenant" error={e.tenant_kind?.message} hint={superuser ? "A private individual prices each spot and pays a share of revenue" : "Set by the platform"}>
+          <Select {...form.register("tenant_kind")} disabled={!superuser}>
+            <option value="organization">Organisation</option>
+            <option value="individual">Private individual</option>
+          </Select>
+        </Field>
         <Field label="Status" error={e.status?.message}>
           <Select {...form.register("status")}>
             <option value="active">Active</option>
@@ -92,6 +102,7 @@ export function OrganizationsPage() {
   const remove = useRemove("organizations", { label: "Organization" });
   const [editing, setEditing] = React.useState<Organization | null | undefined>(undefined);
   const [deleting, setDeleting] = React.useState<Organization | null>(null);
+  const [terms, setTerms] = React.useState<Organization | null>(null);
 
   return (
     <>
@@ -117,6 +128,7 @@ export function OrganizationsPage() {
         columns={[
           { key: "name", header: "Name", sortKey: "name", cell: (o) => <div><div className="font-medium">{o.name}</div><div className="text-xs text-muted-foreground">{o.slug}</div></div> },
           { key: "business", header: "Business", cell: (o) => BUSINESS_LABEL[o.business_type] ?? "Other" },
+          { key: "tenant", header: "Tenant", cell: (o) => (o.tenant_kind === "individual" ? "Private individual" : "Organisation") },
           { key: "branches", header: "Branches", cell: (o) => o.branch_count },
           { key: "email", header: "Contact", cell: (o) => o.email || "—" },
           { key: "status", header: "Status", cell: (o) => <StatusBadge status={o.status} /> },
@@ -126,6 +138,9 @@ export function OrganizationsPage() {
           <>
             {can(user, "organization.manage", { orgId: o.id }) ? (
               <Button variant="ghost" size="icon" onClick={() => setEditing(o)} aria-label={`Edit ${o.name}`}><Pencil /></Button>
+            ) : null}
+            {user?.is_superuser ? (
+              <Button variant="ghost" size="icon" onClick={() => setTerms(o)} aria-label={`Billing terms of ${o.name}`} title="Billing terms"><Receipt /></Button>
             ) : null}
             {user?.is_superuser ? (
               <Button variant="ghost" size="icon" onClick={() => setDeleting(o)} aria-label={`Delete ${o.name}`}><Trash2 /></Button>
@@ -139,6 +154,7 @@ export function OrganizationsPage() {
           {editing !== undefined ? <OrganizationForm initial={editing ?? undefined} onDone={() => setEditing(undefined)} /> : null}
         </DialogContent>
       </Dialog>
+      <TermsDialog org={terms} onOpenChange={(o) => !o && setTerms(null)} />
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}

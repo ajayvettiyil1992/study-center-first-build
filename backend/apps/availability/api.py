@@ -36,18 +36,25 @@ def parse_window(params) -> tuple:
     return start, end
 
 
-def public_rooms():
+def public_rooms(user=None):
+    """Rooms customers can find. Given a user (who may be signed out), also leaves out spaces open to a list
+    of users that the user is not on."""
     from apps.tenancy.context import site_filter
 
-    return Room.objects.filter(status=Room.Status.ACTIVE, branch__status="active", branch__is_public=True,
-                               branch__deleted_at__isnull=True, floor__deleted_at__isnull=True).filter(
+    rooms = Room.objects.filter(status=Room.Status.ACTIVE, branch__status="active", branch__is_public=True,
+                                branch__deleted_at__isnull=True, floor__deleted_at__isnull=True).filter(
         site_filter("branch__organization_id"))
+    if user is not None:
+        from apps.billing.services import blocked_rooms_q
+
+        rooms = rooms.exclude(blocked_rooms_q(user))
+    return rooms
 
 
 def visible_room(request, room_id) -> Room:
     """Public rooms for everyone; any room in scope for staff (spaces.view)."""
     scope = rbac.scope_for(request.user, "spaces.view")
-    q = Q(pk__in=public_rooms().values("pk"))
+    q = Q(pk__in=public_rooms(request.user).values("pk"))
     if not scope.is_empty:
         q |= scope.q(Room.scope_org_field, Room.scope_branch_field)
     return get_object_or_404(Room.objects.select_related("branch").filter(q), pk=room_id)

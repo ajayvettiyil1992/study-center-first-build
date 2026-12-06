@@ -75,3 +75,14 @@ class SiteJWTAuthentication(JWTAuthentication):
         if not can_use_site(user, getattr(request, "tenant", current_organization())):
             raise exceptions.AuthenticationFailed("This account cannot be used on this site.", code="wrong_site")
         return user, token
+
+
+class OptionalSiteJWTAuthentication(SiteJWTAuthentication):
+    """For public pages: knows who a signed-in visitor is, but treats a bad or expired token as signed out
+    instead of refusing the page."""
+
+    def authenticate(self, request):
+        try:
+            return super().authenticate(request)
+        except exceptions.AuthenticationFailed:
+            return None

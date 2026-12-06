@@ -145,3 +145,26 @@ class StaffAssignment(TimeStampedModel):
 
     def get_scope_ids(self):
         return self.organization_id, self.branch_id
+
+
+class ExternalLogin(TimeStampedModel):
+    """An outside identity (e.g. a Google account) that signs in as `user`.
+
+    Keyed on the provider's stable subject id, so a later change of the Google address still finds the
+    account. One Google account may sign in to several organizations' sites, each with its own account.
+    """
+
+    GOOGLE = "google"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="external_logins")
+    provider = models.CharField(max_length=20)
+    subject = models.CharField(max_length=255)
+    email = models.EmailField(max_length=254, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["provider", "subject", "user"], name="external_login_unique")]
+        indexes = [models.Index(fields=["provider", "subject"])]
+
+    def __str__(self) -> str:
+        return f"{self.provider}:{self.email or self.subject} → {self.user}"

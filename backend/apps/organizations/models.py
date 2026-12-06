@@ -22,6 +22,13 @@ class Organization(SoftDeleteModel):
     website = models.URLField(blank=True)
     tax_id = models.CharField(max_length=32, blank=True, help_text="e.g. GSTIN")
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    class TenantKind(models.TextChoices):
+        ORGANIZATION = "organization", "Organisation"
+        INDIVIDUAL = "individual", "Private individual"
+
+    tenant_kind = models.CharField(
+        max_length=16, choices=TenantKind.choices, default=TenantKind.ORGANIZATION,
+        help_text="A private individual sets the price of each spot and pays the platform a share of revenue.")
     business_type = models.CharField(
         max_length=24, choices=BusinessType.choices, default=BusinessType.OTHER,
         help_text="The organization's main kind of business; it picks the illustration on its site.")
