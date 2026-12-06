@@ -23,7 +23,26 @@ import { STEP_ART, usePlayOnce } from "./StepArt";
 import { BranchCard, CoverArt, initials, PageHero, SectionHeading } from "./site-ui";
 import { FROM_ACCOUNT, useInAccount, useVenueBase } from "./venue-base";
 import { AccountHeading } from "@/layouts/AccountLayout";
+import { supportsWebGL } from "@/three/LazyRoom3D";
 import { RoomCard3D } from "./RoomCard3D";
+
+const SPACES_VIEW_KEY = "venue-spaces-view";
+
+/** Rooms show as 3D cards by default where the device can draw them; a visitor's own choice is remembered. */
+function useSpacesView(): ["list" | "3d", (v: "list" | "3d") => void] {
+  const [view, setView] = React.useState<"list" | "3d">(() => {
+    try {
+      const saved = localStorage.getItem(SPACES_VIEW_KEY);
+      if (saved === "list" || saved === "3d") return saved;
+    } catch { /* storage blocked: fall through */ }
+    return supportsWebGL() ? "3d" : "list";
+  });
+  const choose = (v: "list" | "3d") => {
+    setView(v);
+    try { localStorage.setItem(SPACES_VIEW_KEY, v); } catch { /* ignore */ }
+  };
+  return [view, choose];
+}
 
 /** Signed-in visitors send their token: a venue open to a list of people shows only to them. */
 const useViewer = () => useAuth((s) => s.user?.id ?? "anonymous");
@@ -314,7 +333,7 @@ export function BranchDetailPage() {
   // inside the account area the page sits in the account layout's column, which already has the page's edges
   const wrap = inAccount ? "" : "container";
   const viewer = useViewer();
-  const [view, setView] = React.useState<"list" | "3d">("list");
+  const [view, setView] = useSpacesView();
   const { data: b, isLoading, error } = useQuery({
     queryKey: ["public-branch", id, viewer],
     queryFn: () => api.get<PublicBranch>(`/public/branches/${id}/`),
