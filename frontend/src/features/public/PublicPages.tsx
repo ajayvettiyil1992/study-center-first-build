@@ -23,6 +23,7 @@ import { STEP_ART, usePlayOnce } from "./StepArt";
 import { BranchCard, CoverArt, initials, PageHero, SectionHeading } from "./site-ui";
 import { FROM_ACCOUNT, useInAccount, useVenueBase } from "./venue-base";
 import { AccountHeading } from "@/layouts/AccountLayout";
+import { RoomCard3D } from "./RoomCard3D";
 
 /** Signed-in visitors send their token: a venue open to a list of people shows only to them. */
 const useViewer = () => useAuth((s) => s.user?.id ?? "anonymous");
@@ -313,6 +314,7 @@ export function BranchDetailPage() {
   // inside the account area the page sits in the account layout's column, which already has the page's edges
   const wrap = inAccount ? "" : "container";
   const viewer = useViewer();
+  const [view, setView] = React.useState<"list" | "3d">("list");
   const { data: b, isLoading, error } = useQuery({
     queryKey: ["public-branch", id, viewer],
     queryFn: () => api.get<PublicBranch>(`/public/branches/${id}/`),
@@ -369,15 +371,23 @@ export function BranchDetailPage() {
           ) : null}
 
           <section className="space-y-5">
-            <div className="flex items-end justify-between">
-              <h2 className="text-2xl font-medium tracking-[-0.02em]">Spaces</h2>
-              {roomCount ? <span className="text-sm text-muted-foreground">{[`${roomCount} space${roomCount === 1 ? "" : "s"}`, seatCount ? `${seatCount} seats` : "", bayCount ? `${bayCount} parking bays` : ""].filter(Boolean).join(" · ")}</span> : null}
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-medium tracking-[-0.02em]">Spaces</h2>
+                {roomCount ? <span className="text-sm text-muted-foreground">{[`${roomCount} space${roomCount === 1 ? "" : "s"}`, seatCount ? `${seatCount} seats` : "", bayCount ? `${bayCount} parking bays` : ""].filter(Boolean).join(" · ")}</span> : null}
+              </div>
+              {roomCount ? (
+                <div className="flex gap-1 rounded-full border bg-card p-1 shadow-tier1" role="group" aria-label="Show spaces as">
+                  <Button size="sm" variant={view === "3d" ? "ghost" : "default"} className="h-8 rounded-full px-3" onClick={() => setView("list")} aria-pressed={view !== "3d"}><Grid3x3 /> List</Button>
+                  <Button size="sm" variant={view === "3d" ? "default" : "ghost"} className="h-8 rounded-full px-3" onClick={() => setView("3d")} aria-pressed={view === "3d"}><Box /> 3D view</Button>
+                </div>
+              ) : null}
             </div>
             {!b.floors?.length || !roomCount ? <div className="rounded-2xl border bg-card"><EmptyState title="No rooms published yet" /></div> : null}
             {b.floors?.filter((f) => f.rooms.length).map((f) => (
               <div key={f.id} className="space-y-3">
                 <h3 className="paper-label">{f.name}</h3>
-                <div data-reveal-stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2">{f.rooms.map((r) => <RoomCard key={r.id} r={r} branchId={b.id} />)}</div>
+                <div data-reveal-stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2">{f.rooms.map((r) => (view === "3d" ? <RoomCard3D key={r.id} r={r} branchId={b.id} /> : <RoomCard key={r.id} r={r} branchId={b.id} />))}</div>
               </div>
             ))}
           </section>

@@ -33,6 +33,9 @@ export interface Room3DProps {
   className?: string;
   /** Shown in the corner legend when seat statuses are supplied. */
   showLegend?: boolean;
+  /** Camera/walls buttons and the drag hint (off for small preview cards: they keep a full-screen button,
+   *  and get every control while full screen). */
+  controls?: boolean;
 }
 
 type Furniture = Exclude<PartKind, `seat_${string}` | `bay_${string}` | `car_${string}` | `bike_${string}`>;
@@ -382,7 +385,7 @@ function SceneContents({
 
 const LEGEND: SeatStatus[] = ["available", "selected", "held", "occupied", "unavailable"];
 
-export function Room3D({ doc, roomHeight = HEIGHTS.wall, categoryColors, seatStatus, selectedIds, onSeatClick, initialView = "perspective", className, showLegend }: Room3DProps) {
+export function Room3D({ doc, roomHeight = HEIGHTS.wall, categoryColors, seatStatus, selectedIds, onSeatClick, initialView = "perspective", className, showLegend, controls = true }: Room3DProps) {
   const container = React.useRef<HTMLDivElement>(null);
   const [mode, setMode] = React.useState<CameraMode>(initialView);
   const [lowWalls, setLowWalls] = React.useState(initialView === "perspective");
@@ -398,6 +401,7 @@ export function Room3D({ doc, roomHeight = HEIGHTS.wall, categoryColors, seatSta
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
+  const showControls = controls || fullscreen;
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void container.current?.requestFullscreen?.();
@@ -426,6 +430,8 @@ export function Room3D({ doc, roomHeight = HEIGHTS.wall, categoryColors, seatSta
           setHovered={setHovered}
         />
       </Canvas>
+      {showControls ? (
+        <>
       <div className={cn(bar, "left-3 top-3 flex-wrap")}>
         {views.map((v) => (
           <Button key={v.mode} size="sm" variant={mode === v.mode ? "default" : "ghost"} className="h-7 rounded-full px-3" onClick={() => setMode(v.mode)} aria-pressed={mode === v.mode}>
@@ -442,7 +448,14 @@ export function Room3D({ doc, roomHeight = HEIGHTS.wall, categoryColors, seatSta
           {fullscreen ? <Minimize2 /> : <Maximize2 />}
         </Button>
       </div>
-      {showLegend ? (
+        </>
+      ) : null}
+      {!showControls ? (
+        <Button size="icon" variant="secondary" className="absolute right-3 top-3 h-8 w-8 rounded-full bg-card/90 shadow-tier1 backdrop-blur" onClick={toggleFullscreen} title="Full screen" aria-label="Full screen">
+          <Maximize2 />
+        </Button>
+      ) : null}
+      {showLegend || (fullscreen && !controls && seatStatus) ? (
         <div className="absolute bottom-3 left-3 flex flex-wrap gap-2 rounded-full bg-card/90 px-3 py-1 text-[11px] shadow-tier1">
           {LEGEND.map((s) => (
             <span key={s} className="flex items-center gap-1 capitalize">
@@ -452,9 +465,11 @@ export function Room3D({ doc, roomHeight = HEIGHTS.wall, categoryColors, seatSta
           ))}
         </div>
       ) : null}
-      <div className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-card/70 px-2 py-0.5 text-[10px] text-muted-foreground">
-        Drag to {mode === "perspective" ? "turn" : "pan"} · scroll to zoom
-      </div>
+      {showControls ? (
+        <div className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-card/70 px-2 py-0.5 text-[10px] text-muted-foreground">
+          Drag to {mode === "perspective" ? "turn" : "pan"} · scroll to zoom
+        </div>
+      ) : null}
     </div>
   );
 }
