@@ -3,7 +3,8 @@ import * as React from "react";
 import { createBrowserRouter } from "react-router-dom";
 import { ProfilePage } from "@/features/account/AccountPages";
 import { AuditLogsPage } from "@/features/audit/AuditLogsPage";
-import { LoginPage, RegisterPage } from "@/features/auth/AuthPages";
+import { landingFor, LoginPage, RegisterPage } from "@/features/auth/AuthPages";
+import { AuthCompletePage } from "@/features/auth/GoogleSignIn";
 import { BranchesPage } from "@/features/branches/BranchesPage";
 import { OrganizationsPage } from "@/features/organizations/OrganizationsPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
@@ -12,6 +13,8 @@ import { EventDetailPage, EventsPage } from "@/features/public/PublicEvents";
 import { FloorsPage } from "@/features/spaces/FloorsPage";
 import { RoomsPage } from "@/features/spaces/RoomsPage";
 import { ParkingPage } from "@/features/spaces/ParkingPage";
+import { BillingPage } from "@/features/billing/BillingPage";
+import { PlatformBillingPage } from "@/features/billing/PlatformBillingPage";
 import { SeatCategoriesPage } from "@/features/spaces/SeatCategoriesPage";
 import { SeatsPage } from "@/features/spaces/SeatsPage";
 import { StaffPage } from "@/features/staff/StaffPage";
@@ -74,6 +77,7 @@ export const router = createBrowserRouter([
       { path: "/events/:id", element: <EventDetailPage /> },
       { path: "/login", element: <LoginPage /> },
       { path: "/register", element: <RegisterPage /> },
+      { path: "/auth/complete", element: <AuthCompletePage landing={landingFor} /> },
       {
         element: <RequireAuth><AccountLayout /></RequireAuth>,
         children: [
@@ -105,6 +109,8 @@ export const router = createBrowserRouter([
       { path: "floors", element: <FloorsPage /> },
       { path: "rooms", element: <RoomsPage /> },
       { path: "parking", element: <ParkingPage /> },
+      { path: "billing", element: <BillingPage /> },
+      { path: "platform-billing", element: <PlatformBillingPage /> },
       { path: "seats", element: <SeatsPage /> },
       { path: "seat-categories", element: <SeatCategoriesPage /> },
       { path: "staff", element: <StaffPage /> },

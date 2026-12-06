@@ -16,11 +16,17 @@ class OrganizationSerializer(serializers.ModelSerializer):
         model = Organization
         fields = [
             "id", "name", "slug", "legal_name", "email", "phone", "website", "tax_id", "status", "business_type",
+            "tenant_kind",
             "branch_count", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
     def validate(self, attrs):
+        request = self.context.get("request")
+        kind = attrs.get("tenant_kind")
+        if kind and (self.instance is None or kind != self.instance.tenant_kind) and not (
+                request and request.user.is_superuser):
+            raise serializers.ValidationError({"tenant_kind": ["Only platform administrators can change this."]})
         if not attrs.get("slug") and not self.instance:
             attrs["slug"] = slugify(attrs.get("name", ""))[:80]
         slug = attrs.get("slug")

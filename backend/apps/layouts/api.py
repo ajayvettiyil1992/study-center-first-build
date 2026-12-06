@@ -13,6 +13,7 @@ from apps.audit import services as audit
 from apps.core.exceptions import Conflict
 from apps.core.viewsets import ImmutableParentMixin, ScopedModelViewSet, ScopedRelatedFieldsMixin
 from apps.spaces.models import Room
+from apps.tenancy.accounts import OptionalSiteJWTAuthentication
 
 from . import services
 from .document import validate_structure
@@ -451,16 +452,18 @@ class SeatingTemplateViewSet(ScopedModelViewSet):
 
 class PublicRoomLayoutViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     permission_classes = [AllowAny]
-    authentication_classes: list = []
+    authentication_classes = [OptionalSiteJWTAuthentication]
     lookup_field = "room_id"
 
     @extend_schema(responses={200: dict}, tags=["layouts"])
     def retrieve(self, request, room_id=None):
+        from apps.billing.services import blocked_rooms_q
         from apps.tenancy.context import site_filter
 
         layout = get_object_or_404(
             Layout.objects.select_related("published_version", "room__branch__organization").filter(
-                site_filter("room__branch__organization_id")),
+                site_filter("room__branch__organization_id")).exclude(
+                room__in=Room.objects.filter(blocked_rooms_q(request.user))),
             room_id=room_id, published_version__isnull=False, room__deleted_at__isnull=True,
             room__status=Room.Status.ACTIVE, room__branch__status="active", room__branch__is_public=True,
             room__branch__deleted_at__isnull=True,

@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from apps.audit import services as audit
 from apps.core.viewsets import ImmutableParentMixin, ScopedModelViewSet, ScopedRelatedFieldsMixin
 from apps.spaces.models import Facility, Floor, Room
+from apps.tenancy.accounts import OptionalSiteJWTAuthentication
 
 from .models import Branch, OperatingHours
 
@@ -219,19 +220,23 @@ class PublicBranchDetailSerializer(PublicBranchListSerializer):
 
 class PublicBranchViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     permission_classes = [AllowAny]
-    authentication_classes: list = []
+    # Signed-in visitors are known (a branch open to listed users shows only to them); bad tokens are ignored
+    authentication_classes = [OptionalSiteJWTAuthentication]
     filterset_fields = ["city", "organization"]
     search_fields = ["name", "city", "organization__name"]
     ordering_fields = ["name", "city"]
 
     def get_queryset(self):
+        from apps.billing.services import blocked_branch_ids, blocked_rooms_q
         from apps.tenancy.context import site_filter
 
+        user = self.request.user
         qs = (
             Branch.objects.filter(
                 status=Branch.Status.ACTIVE, is_public=True, organization__status="active",
                 organization__deleted_at__isnull=True,
             ).filter(site_filter("organization_id"))
+            .exclude(id__in=blocked_branch_ids(user))
             .select_related("organization")
             .prefetch_related("facilities")
             .order_by("name")
@@ -239,6 +244,7 @@ class PublicBranchViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, view
         if self.action == "retrieve":
             rooms = (
                 Room.objects.filter(status=Room.Status.ACTIVE)
+                .exclude(blocked_rooms_q(user))
                 .prefetch_related("facilities")
                 .annotate(
                     seat_count=Count(

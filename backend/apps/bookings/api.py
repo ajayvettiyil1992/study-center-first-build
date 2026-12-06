@@ -183,7 +183,18 @@ def _ordered(seats, ids):
     return [by_id[i] for i in dict.fromkeys(ids)]
 
 
+def _not_on_list(customer) -> Response:
+    """A space open to listed users only, and the customer is not on its list."""
+    who = "You are" if customer is None else f"{customer.email} is"
+    return Response({"error": {"code": "not_listed",
+                               "message": f"{who} not on the list of people who may book here."}}, status=403)
+
+
 def _create(request, customer, seats, data, created_by=None):
+    from apps.billing.services import may_book
+
+    if not may_book(customer, {s.room for s in seats}):
+        return _not_on_list(customer if created_by else None)
     branch = seats[0].branch
     try:
         schedule = services.make_schedule(branch, data)
@@ -198,7 +209,12 @@ def _create(request, customer, seats, data, created_by=None):
 
 
 def _auto_allocate(request, data, customer, rooms_qs, created_by=None):
+    from apps.billing.services import blocked_rooms_q
+
     rooms = rooms_qs.filter(pk=data["room"]) if data.get("room") else rooms_qs.filter(branch_id=data["branch"])
+    if not rooms.exclude(blocked_rooms_q(customer)).exists() and rooms.exists():
+        return _not_on_list(customer if created_by else None)
+    rooms = rooms.exclude(blocked_rooms_q(customer))
     room = rooms.select_related("branch").first()
     if room is None:
         raise NotFound("Room or branch not found.")

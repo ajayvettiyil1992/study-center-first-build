@@ -124,6 +124,9 @@ def capture(payment: Payment, gateway_payment_id: str | None, *, method: str = P
             lost = exc
         if lost is None:
             issue_invoice(payment, adapter.describe(obj))
+            from apps.billing.services import on_payment_captured
+
+            on_payment_captured(payment)  # the platform's share, when the space pays by share of revenue
             emit("payment.captured", payment=payment)
     if lost is not None:
         log.warning("Payable lost for %s: %s; refunding", payment.reference, lost)
@@ -203,6 +206,9 @@ def refund(payment: Payment, amount: Decimal, *, reason: str, actor) -> Refund:
         payment.refunded_amount += amount
         payment.status = Status.REFUNDED if payment.refunded_amount >= payment.amount else Status.PARTIALLY_REFUNDED
         payment.save(update_fields=["refunded_amount", "status", "updated_at"])
+        from apps.billing.services import on_refund
+
+        on_refund(payment, amount)
         adapter = payables.get(payment.payable_type)
         obj = adapter.load(payment.payable_id)
         if obj is not None:

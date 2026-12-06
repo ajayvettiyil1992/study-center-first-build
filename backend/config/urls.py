@@ -4,11 +4,13 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
+from apps.accounts import google as google_auth
 from apps.accounts import views as accounts
 from apps.analytics.api import OverviewView, ReportView
 from apps.attendance import api as attendance
 from apps.audit.api import AuditLogViewSet
 from apps.availability.api import MaintenanceBlockViewSet, RoomAvailabilityView
+from apps.billing import api as billing
 from apps.bookings import api as bookings
 from apps.branches.api import BranchViewSet, PublicBranchViewSet
 from apps.core import views as core
@@ -61,6 +63,8 @@ router.register("my/notifications", notifications.MyNotificationViewSet, basenam
 router.register("notification-templates", notifications.TemplateViewSet, basename="notification-template")
 router.register("notification-logs", notifications.NotificationLogViewSet, basename="notification-log")
 router.register("attendance/records", attendance.RecordViewSet, basename="attendance-record")
+router.register("billing/plans", billing.PlanViewSet, basename="billing-plan")
+router.register("billing/statements", billing.StatementViewSet, basename="billing-statement")
 
 auth_patterns = [
     path("register/", accounts.RegisterView.as_view(), name="auth-register"),
@@ -69,6 +73,9 @@ auth_patterns = [
     path("logout/", accounts.LogoutView.as_view(), name="auth-logout"),
     path("me/", accounts.MeView.as_view(), name="auth-me"),
     path("change-password/", accounts.ChangePasswordView.as_view(), name="auth-change-password"),
+    path("google/start/", google_auth.GoogleStartView.as_view(), name="auth-google-start"),
+    path("google/callback/", google_auth.GoogleCallbackView.as_view(), name="auth-google-callback"),
+    path("google/finish/", google_auth.GoogleFinishView.as_view(), name="auth-google-finish"),
 ]
 
 api_v1 = [
@@ -96,6 +103,9 @@ api_v1 = [
     path("organizations/<uuid:pk>/site-settings/", tenancy.SiteSettingsView.as_view(), name="org-site-settings"),
     path("organizations/<uuid:pk>/booking-policy/", tenancy.OrganizationBookingPolicyView.as_view(),
          name="org-booking-policy"),
+    path("billing/terms/<uuid:organization_id>/", billing.TermsView.as_view(), name="billing-terms"),
+    path("billing/spaces/", billing.SpacesView.as_view(), name="billing-spaces"),
+    path("billing/estimate/", billing.EstimateView.as_view(), name="billing-estimate"),
     path("invoices/<uuid:pk>/pdf/", payments.InvoicePdfView.as_view(), name="invoice-pdf"),
     path("attendance/scan/", attendance.ScanView.as_view(), name="attendance-scan"),
     path("attendance/check-in/", attendance.CheckInView.as_view(), name="attendance-check-in"),

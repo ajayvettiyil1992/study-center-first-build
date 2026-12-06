@@ -24,10 +24,14 @@ import { BranchCard, CoverArt, initials, PageHero, SectionHeading } from "./site
 import { FROM_ACCOUNT, useInAccount, useVenueBase } from "./venue-base";
 import { AccountHeading } from "@/layouts/AccountLayout";
 
+/** Signed-in visitors send their token: a venue open to a list of people shows only to them. */
+const useViewer = () => useAuth((s) => s.user?.id ?? "anonymous");
+
 function usePublicBranches(search = "") {
+  const viewer = useViewer();
   return useQuery({
-    queryKey: ["public-branches", search],
-    queryFn: () => api.get<Paginated<PublicBranch>>("/public/branches/", { search, page_size: 50 }, false),
+    queryKey: ["public-branches", search, viewer],
+    queryFn: () => api.get<Paginated<PublicBranch>>("/public/branches/", { search, page_size: 50 }),
   });
 }
 
@@ -308,9 +312,10 @@ export function BranchDetailPage() {
   const inAccount = useInAccount();
   // inside the account area the page sits in the account layout's column, which already has the page's edges
   const wrap = inAccount ? "" : "container";
+  const viewer = useViewer();
   const { data: b, isLoading, error } = useQuery({
-    queryKey: ["public-branch", id],
-    queryFn: () => api.get<PublicBranch>(`/public/branches/${id}/`, undefined, false),
+    queryKey: ["public-branch", id, viewer],
+    queryFn: () => api.get<PublicBranch>(`/public/branches/${id}/`),
     enabled: !!id,
   });
   if (isLoading) return <div className={cn(wrap, "space-y-6 py-10")}><Skeleton className="h-56 rounded-3xl" /><Skeleton className="h-64 rounded-2xl" /></div>;

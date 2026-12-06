@@ -26,6 +26,8 @@ export interface SiteInfo {
   branding: SiteBranding;
   primary_url?: string | null;
   platform_domain: string;
+  /** Sign in with Google is set up on this platform. */
+  google_sign_in?: boolean;
 }
 
 type Status = "loading" | "ready" | "unknown" | "unavailable" | "error";

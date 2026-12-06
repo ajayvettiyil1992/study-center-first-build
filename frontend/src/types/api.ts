@@ -28,6 +28,8 @@ export interface Me {
   is_superuser: boolean;
   date_joined: string;
   is_staff_member: boolean;
+  /** False for an account that has only ever signed in with Google. */
+  has_password?: boolean;
   assignments: Assignment[];
 }
 
@@ -45,6 +47,7 @@ export interface Organization {
   tax_id: string;
   status: "active" | "suspended";
   business_type: BusinessType;
+  tenant_kind: "organization" | "individual";
   branch_count: number;
   created_at: string;
   updated_at: string;

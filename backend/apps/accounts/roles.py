@@ -26,6 +26,8 @@ PERMISSIONS: dict[str, str] = {
     "reports.view": "View reports and analytics",
     "audit.view": "View audit logs",
     "settings.manage": "Manage settings",
+    "billing.view": "View what the organization owes the platform",
+    "billing.manage": "Choose the platform pricing model and allowed users of branches and parking areas",
 }
 
 ORG_ADMIN = "org_admin"

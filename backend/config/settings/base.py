@@ -54,6 +54,7 @@ LOCAL_APPS = [
     "apps.attendance",
     "apps.tenancy",
     "apps.analytics",
+    "apps.billing",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -150,6 +151,8 @@ CELERY_BEAT_SCHEDULE = {
     "events-advance": {"task": "events.advance", "schedule": 300.0},
     "notifications-reminders": {"task": "notifications.reminders", "schedule": 600.0},
     "notifications-retry": {"task": "notifications.retry_queued", "schedule": 300.0},
+    # Closes last month's fee statements; safe to run any number of times (open statements are rebuilt)
+    "billing-close-month": {"task": "billing.close_last_month", "schedule": 21600.0},
 }
 
 # ── Organization sites (tenancy) ─────────────────────────────────
@@ -248,6 +251,14 @@ AUTH_REFRESH_COOKIE = {
     "samesite": "Strict",
     "httponly": True,
 }
+
+# Google sign-in (OAuth 2.0 / OpenID Connect, server-side redirect flow). Google does not accept wildcard
+# origins, so every site (subdomains, custom domains) shares ONE callback on the platform's main site:
+# register exactly GOOGLE_OAUTH_REDIRECT_URI as an authorised redirect URI in the Google Cloud console.
+# Sign-in with Google is offered only when all three are set.
+GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
+GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
+GOOGLE_OAUTH_REDIRECT_URI = env("GOOGLE_OAUTH_REDIRECT_URI", default="")
 
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
 CORS_ALLOW_CREDENTIALS = True
