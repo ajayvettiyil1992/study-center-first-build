@@ -119,3 +119,34 @@ def test_the_check_in_pass_names_the_vehicle(lot):
     r = book(client_for(lot["customer"]), [lot["bays"]["P01"]], tomorrow_at(10), vehicle_number="KL 07 AB 1234")
     subject = _booking_subject(Booking.objects.get(pk=r.data["id"]), timezone.now())
     assert "P01" in subject.seat_label and "KL 07 AB 1234" in subject.seat_label
+
+
+def test_seat_prices_never_price_parking_bays(lot):
+    """A branch-wide seat price must not leak onto the parking area of the same branch, and back."""
+    from apps.pricing import services as pricing
+
+    PricingRule.objects.filter(organization=lot["org_a"]).delete()
+    seat_rule = PricingRule.objects.create(organization=lot["org_a"], branch=lot["branch_a1"], name="Seats hourly",
+                                           duration_unit="hour", price=Decimal("50"))
+    assert seat_rule.space_kind == "seats"
+    rules = list(pricing.candidate_rules(lot["org_a"].id, "hour"))
+    assert pricing.rule_for(lot["seat_a1"], "hour", rules) == seat_rule
+    assert pricing.rule_for(lot["bays"]["P01"], "hour", rules) is None  # no parking price: not the seat price
+
+    bay_rule = PricingRule.objects.create(organization=lot["org_a"], branch=lot["branch_a1"], name="Parking hourly",
+                                          duration_unit="hour", price=Decimal("30"), space_kind="parking")
+    rules = list(pricing.candidate_rules(lot["org_a"].id, "hour"))
+    assert pricing.rule_for(lot["bays"]["P01"], "hour", rules) == bay_rule
+    assert pricing.rule_for(lot["seat_a1"], "hour", rules) == seat_rule
+
+
+def test_a_price_rule_for_a_parking_area_is_a_parking_rule(lot):
+    c = client_for(lot["org_admin_a"])
+    base = {"organization": str(lot["org_a"].id), "name": "P1 hourly", "duration_unit": "hour", "price": "30"}
+    r = c.post("/api/v1/pricing-rules/", {**base, "room": str(lot["lot"].id)}, format="json")
+    assert r.status_code == 400 and "room" in r.data.get("error", r.data).get("fields", r.data)
+    r = c.post("/api/v1/pricing-rules/", {**base, "room": str(lot["lot"].id), "space_kind": "parking"}, format="json")
+    assert r.status_code == 201, r.content
+    car = SeatCategory.objects.get(organization=None, code="car_bay")
+    r = c.post("/api/v1/pricing-rules/", {**base, "seat_category": str(car.id)}, format="json")
+    assert r.status_code == 400

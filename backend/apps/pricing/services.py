@@ -16,7 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import PricingRule, PromoCode
+from .models import PricingRule, PromoCode, SpaceKind
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -129,10 +129,21 @@ def candidate_rules(organization_id, unit: str, on_date=None):
     )
 
 
+def space_kind_of(seat) -> str:
+    """Parking bays are priced by parking rules only; everything else by seat rules."""
+    from apps.spaces.models import PARKING_CATEGORY_CODES, Room
+
+    if seat.room.category == Room.Category.PARKING or seat.category.code in PARKING_CATEGORY_CODES:
+        return SpaceKind.PARKING
+    return SpaceKind.SEATS
+
+
 def rule_for(seat, unit: str, rules: list[PricingRule]) -> PricingRule | None:
+    kind = space_kind_of(seat)
     matching = [
         r for r in rules
-        if (r.branch_id in (None, seat.branch_id))
+        if r.space_kind == kind
+        and (r.branch_id in (None, seat.branch_id))
         and (r.room_id in (None, seat.room_id))
         and (r.seat_category_id in (None, seat.category_id))
         and (not r.tier or r.tier == seat.tier)

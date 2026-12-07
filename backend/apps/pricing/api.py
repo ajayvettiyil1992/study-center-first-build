@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.core.viewsets import ScopedModelViewSet, ScopedRelatedFieldsMixin
 
-from .models import PricingRule, PromoCode
+from .models import PricingRule, PromoCode, SpaceKind
 
 
 class PricingRuleSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerializer):
@@ -16,7 +16,7 @@ class PricingRuleSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerialize
     class Meta:
         model = PricingRule
         fields = ["id", "organization", "branch", "branch_name", "room", "room_label", "seat_category",
-                  "seat_category_name", "tier", "name", "duration_unit", "price", "currency", "tax_percent",
+                  "seat_category_name", "space_kind", "tier", "name", "duration_unit", "price", "currency", "tax_percent",
                   "priority", "is_active", "valid_from", "valid_until", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
 
@@ -36,6 +36,20 @@ class PricingRuleSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerialize
             attrs["branch"] = room.branch  # rooms always pin their branch, so scoping stays exact
         if category and category.organization_id not in (None, org.id):
             raise serializers.ValidationError({"seat_category": ["Category belongs to another organization."]})
+        # A rule prices seats or parking bays, never both: its room and category must be of the same kind.
+        from apps.spaces.models import PARKING_CATEGORY_CODES, Room
+
+        kind = get("space_kind") or SpaceKind.SEATS
+        if room and (room.category == Room.Category.PARKING) != (kind == SpaceKind.PARKING):
+            raise serializers.ValidationError({"room": [
+                "This is a parking area: choose Parking bays." if kind == SpaceKind.SEATS
+                else "This room has seats, not parking bays."]})
+        if category and (category.code in PARKING_CATEGORY_CODES) != (kind == SpaceKind.PARKING):
+            raise serializers.ValidationError({"seat_category": [
+                "This is a parking bay category: choose Parking bays." if kind == SpaceKind.SEATS
+                else "Choose a parking bay category (car or two-wheeler)."]})
+        if kind == SpaceKind.PARKING and get("tier"):
+            raise serializers.ValidationError({"tier": ["Parking bays have no tier."]})
         vf, vu = get("valid_from"), get("valid_until")
         if vf and vu and vu < vf:
             raise serializers.ValidationError({"valid_until": ["Must be on or after the start date."]})
@@ -55,7 +69,7 @@ class PricingRuleViewSet(ScopedModelViewSet):
     serializer_class = PricingRuleSerializer
     view_permission = "pricing.manage"
     manage_permission = "pricing.manage"
-    filterset_fields = ["organization", "branch", "room", "duration_unit", "is_active", "seat_category"]
+    filterset_fields = ["organization", "branch", "room", "duration_unit", "is_active", "seat_category", "space_kind"]
     search_fields = ["name"]
     ordering_fields = ["name", "price", "priority", "created_at"]
 

@@ -253,13 +253,22 @@ def blocked_plans(user):
 
 
 def blocked_branch_ids(user):
-    return blocked_plans(user).filter(room__isnull=True).values("branch_id")
+    """Branches `user` may not see at all: open to a list they are not on, with nothing else in them they
+    may see. A parking area with a plan of its own follows that plan, so a public one keeps its branch
+    visible (showing just that parking area)."""
+    blocked = blocked_plans(user)
+    visible_own = SpaceBillingPlan.objects.filter(room__isnull=False).exclude(id__in=blocked.values("id"))
+    return (blocked.filter(room__isnull=True).exclude(branch_id__in=visible_own.values("branch_id"))
+            .values("branch_id"))
 
 
 def blocked_rooms_q(user, prefix: str = "") -> Q:
-    """Rooms `user` may not see: those of a blocked branch, and blocked parking areas."""
+    """Rooms `user` may not see: those of a blocked branch that follow the branch's plan, and parking areas
+    whose own plan blocks them."""
     blocked = blocked_plans(user)
-    return (Q(**{f"{prefix}branch_id__in": blocked.filter(room__isnull=True).values("branch_id")})
+    own_plan_rooms = SpaceBillingPlan.objects.filter(room__isnull=False).values("room_id")
+    return ((Q(**{f"{prefix}branch_id__in": blocked.filter(room__isnull=True).values("branch_id")})
+             & ~Q(**{f"{prefix}id__in": own_plan_rooms}))
             | Q(**{f"{prefix}id__in": blocked.filter(room__isnull=False).values("room_id")}))
 
 
