@@ -163,7 +163,7 @@ BOOKING_QS = Booking.objects.select_related("branch", "user", "promo_code", "par
 # ── shared helpers ───────────────────────────────────────────────────────
 def customer_seats(ids) -> list[Seat]:
     """Seats a customer may book: in public, active rooms."""
-    seats = list(Seat.objects.select_related("room", "branch").filter(id__in=ids, room__in=public_rooms()))
+    seats = list(Seat.objects.select_related("room", "branch", "category").filter(id__in=ids, room__in=public_rooms()))
     if len(seats) != len(set(ids)):
         raise NotFound("One or more seats were not found.")
     return seats
@@ -171,7 +171,7 @@ def customer_seats(ids) -> list[Seat]:
 
 def staff_seats(user, ids) -> list[Seat]:
     scope = rbac.scope_for(user, "bookings.manage")
-    seats = list(Seat.objects.select_related("room", "branch").filter(id__in=ids).filter(
+    seats = list(Seat.objects.select_related("room", "branch", "category").filter(id__in=ids).filter(
         scope.q(Seat.scope_org_field, Seat.scope_branch_field)))
     if len(seats) != len(set(ids)):
         raise NotFound("One or more seats were not found.")

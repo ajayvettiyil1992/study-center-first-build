@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Box, Building2, CalendarCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, Grid3x3, Mail, MapPin, Phone, QrCode, Search, SquareParking, Ticket, Users } from "lucide-react";
+import { Armchair, ArrowRight, Box, Car, Building2, CalendarCheck, CalendarDays, CheckCircle2, Clock, DoorOpen, Grid3x3, Mail, MapPin, Phone, QrCode, Search, SquareParking, Ticket, Users } from "lucide-react";
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/components/data-table";
@@ -297,7 +297,7 @@ function openState(hours: OperatingHours[] | undefined, tz: string): { open: boo
   return { open: true, label: `Open now · until ${closes}` };
 }
 
-function RoomCard({ r, branchId }: { r: PublicRoom; branchId: string }) {
+function RoomCard({ r, branchId, floor }: { r: PublicRoom; branchId: string; floor?: string }) {
   const inAccount = useInAccount();
   const Icon = ROOM_ICON[r.category] ?? DoorOpen;
   const parking = r.category === "parking";
@@ -307,7 +307,7 @@ function RoomCard({ r, branchId }: { r: PublicRoom; branchId: string }) {
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
         <div className="min-w-0">
           <h3 className="font-semibold leading-tight">{r.name}</h3>
-          <p className="text-sm text-muted-foreground">{parking ? "Area" : "Room"} {r.number} · {parking ? "Parking" : titleCase(r.category)}</p>
+          <p className="text-sm text-muted-foreground">{floor ? `${floor} · ` : ""}{parking ? "Area" : "Room"} {r.number} · {parking ? "Parking" : titleCase(r.category)}</p>
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2 text-xs">
@@ -334,6 +334,7 @@ export function BranchDetailPage() {
   const wrap = inAccount ? "" : "container";
   const viewer = useViewer();
   const [view, setView] = useSpacesView();
+  const [kind, setKind] = React.useState<"all" | "seats" | "parking">("all");
   const { data: b, isLoading, error } = useQuery({
     queryKey: ["public-branch", id, viewer],
     queryFn: () => api.get<PublicBranch>(`/public/branches/${id}/`),
@@ -345,9 +346,15 @@ export function BranchDetailPage() {
   const state = openState(b.operating_hours, b.timezone);
   const today = nowIn(b.timezone).weekday;
   const roomCount = b.floors?.reduce((n, f) => n + f.rooms.length, 0) ?? 0;
+  const floorsWithRooms = b.floors?.filter((f) => f.rooms.length).length ?? 0;
   const rooms = b.floors?.flatMap((f) => f.rooms) ?? [];
   const seatCount = rooms.filter((r) => r.category !== "parking").reduce((m, r) => m + r.seat_count, 0);
   const bayCount = rooms.filter((r) => r.category === "parking").reduce((m, r) => m + r.seat_count, 0);
+  const parkingRooms = rooms.filter((r) => r.category === "parking").length;
+  const seatRooms = rooms.length - parkingRooms;
+  // The filter is offered only when the venue has both kinds; otherwise everything shows.
+  const mixed = parkingRooms > 0 && seatRooms > 0;
+  const shown = (r: { category: string }) => !mixed || kind === "all" || (kind === "parking") === (r.category === "parking");
 
   return (
     <div className="pb-16">
@@ -402,13 +409,31 @@ export function BranchDetailPage() {
                 </div>
               ) : null}
             </div>
-            {!b.floors?.length || !roomCount ? <div className="rounded-2xl border bg-card"><EmptyState title="No rooms published yet" /></div> : null}
-            {b.floors?.filter((f) => f.rooms.length).map((f) => (
-              <div key={f.id} className="space-y-3">
-                <h3 className="paper-label">{f.name}</h3>
-                <div data-reveal-stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2">{f.rooms.map((r) => (view === "3d" ? <RoomCard3D key={r.id} r={r} branchId={b.id} /> : <RoomCard key={r.id} r={r} branchId={b.id} />))}</div>
+            {mixed ? (
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Show">
+                {([["all", "All", rooms.length], ["seats", "Seats", seatRooms], ["parking", "Parking", parkingRooms]] as const).map(([k, label, n]) => (
+                  <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
+                    className={cn("inline-flex h-9 items-center gap-2 rounded-full border px-4 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary",
+                      kind === k ? "border-foreground bg-foreground text-background" : "bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground")}>
+                    {k === "seats" ? <Armchair className="h-4 w-4" /> : k === "parking" ? <Car className="h-4 w-4" /> : null}
+                    {label}
+                    <span className={cn("tabular-nums text-xs", kind === k ? "text-background/70" : "text-muted-foreground/80")}>{n}</span>
+                  </button>
+                ))}
               </div>
-            ))}
+            ) : null}
+            {!b.floors?.length || !roomCount ? <div className="rounded-2xl border bg-card"><EmptyState title="No rooms published yet" /></div> : null}
+            {/* One grid for every space; the floor is named on each card when there is more than one. */}
+            {roomCount ? (
+              <div data-reveal-stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {b.floors?.flatMap((f) => f.rooms.filter(shown).map((r) => {
+                  const floor = floorsWithRooms > 1 ? f.name : undefined;
+                  return view === "3d"
+                    ? <RoomCard3D key={r.id} r={r} branchId={b.id} floor={floor} />
+                    : <RoomCard key={r.id} r={r} branchId={b.id} floor={floor} />;
+                }))}
+              </div>
+            ) : null}
           </section>
           <BranchPlans branchId={b.id} timezone={b.timezone} />
           <BranchEvents branchId={b.id} />

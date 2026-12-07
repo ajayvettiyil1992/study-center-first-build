@@ -19,8 +19,16 @@ class DurationUnit(models.TextChoices):
     MONTH = "month", "Month"
 
 
+class SpaceKind(models.TextChoices):
+    SEATS = "seats", "Seats"
+    PARKING = "parking", "Parking bays"
+
+
 class PricingRule(TimeStampedModel):
     """Price per unit of time for seats matching the rule's filters.
+
+    A rule prices one kind of space: seats, or parking bays. A branch-wide or "any category" rule for seats
+    never prices a parking bay, and the other way round, so parking keeps its own prices.
 
     The most specific matching rule wins: room (8) > seat category (4) > tier (2) > branch (1);
     ties are broken by `priority` (higher first), then by newest.
@@ -34,6 +42,7 @@ class PricingRule(TimeStampedModel):
                              related_name="pricing_rules")
     seat_category = models.ForeignKey("spaces.SeatCategory", on_delete=models.CASCADE, null=True, blank=True,
                                       related_name="pricing_rules")
+    space_kind = models.CharField(max_length=8, choices=SpaceKind.choices, default=SpaceKind.SEATS)
     tier = models.CharField(max_length=10, blank=True, choices=[("standard", "Standard"), ("premium", "Premium")])
     name = models.CharField(max_length=120)
     duration_unit = models.CharField(max_length=8, choices=DurationUnit.choices)
@@ -61,6 +70,15 @@ class PricingRule(TimeStampedModel):
 
     def get_scope_ids(self):
         return self.organization_id, self.branch_id
+
+    def save(self, *args, **kwargs):
+        # Naming a parking area or a bay category makes it a parking rule, however the rule was made.
+        from apps.spaces.models import PARKING_CATEGORY_CODES
+
+        if (self.room_id and self.room.category == "parking") or (
+                self.seat_category_id and self.seat_category.code in PARKING_CATEGORY_CODES):
+            self.space_kind = SpaceKind.PARKING
+        super().save(*args, **kwargs)
 
     @property
     def specificity(self) -> int:

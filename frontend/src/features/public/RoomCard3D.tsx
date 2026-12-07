@@ -39,7 +39,7 @@ function useNearViewport<T extends Element>(): [React.RefObject<T>, boolean] {
 }
 
 /** A room as a card with its own 3D render, seats coloured for the next hour; click a seat or the button to book. */
-export function RoomCard3D({ r, branchId }: { r: PublicRoom; branchId: string }) {
+export function RoomCard3D({ r, branchId, floor }: { r: PublicRoom; branchId: string; floor?: string }) {
   const inAccount = useInAccount();
   const navigate = useNavigate();
   const [ref, near] = useNearViewport<HTMLDivElement>();
@@ -105,7 +105,7 @@ export function RoomCard3D({ r, branchId }: { r: PublicRoom; branchId: string })
       <div className="flex flex-1 flex-col p-5">
         <h3 className="font-semibold leading-tight">{r.name}</h3>
         <p className="text-sm text-muted-foreground">
-          {parking ? "Area" : "Room"} {r.number} · {r.seat_count} {parking ? "bays" : "seats"} · {Number(r.length)} × {Number(r.width)} {r.unit}
+          {floor ? `${floor} · ` : ""}{parking ? "Area" : "Room"} {r.number} · {r.seat_count} {parking ? "bays" : "seats"} · {Number(r.length)} × {Number(r.width)} {r.unit}
         </p>
         <div className="mt-auto pt-4">
           {r.has_seat_map ? (

@@ -183,6 +183,34 @@ def test_a_listed_branch_shows_and_books_only_for_people_on_its_list(listed):
     assert Booking.objects.count() == 1
 
 
+
+def test_a_parking_area_with_its_own_public_plan_stays_open_in_a_listed_branch(listed):
+    """The branch is for listed people only, but its parking has a plan of its own, open to everyone."""
+    from rest_framework.test import APIClient
+
+    branch = listed["branch_a1"]
+    lot = Room.objects.create(floor=listed["floor_a1"], name="Basement parking", number="P1",
+                              category=Room.Category.PARKING, length=20, width=12)
+    assert set_plan(client_for(listed["org_admin_a"]), branch, "revenue_share", room=lot).status_code == 200
+    outsider = make_user("outsider@example.test")
+    window = {"start": tomorrow_at(10).isoformat(), "end": tomorrow_at(12).isoformat()}
+
+    for viewer in (APIClient(), client_for(outsider)):
+        r = viewer.get(f"/api/v1/public/branches/{branch.id}/")
+        assert r.status_code == 200
+        rooms = {room["id"] for f in r.data["floors"] for room in f["rooms"]}
+        assert rooms == {str(lot.id)}  # the parking only: the branch's own rooms stay hidden
+        assert viewer.get(f"/api/v1/availability/rooms/{lot.id}/", window).status_code != 404
+        assert viewer.get(f"/api/v1/availability/rooms/{listed['room_a1'].id}/", window).status_code == 404
+
+    # someone on the list still sees everything
+    r = client_for(listed["customer"]).get(f"/api/v1/public/branches/{branch.id}/")
+    assert {room["id"] for f in r.data["floors"] for room in f["rooms"]} >= {str(lot.id), str(listed["room_a1"].id)}
+
+    # a parking area that just follows the branch stays hidden with it
+    SpaceBillingPlan.objects.filter(room=lot).delete()
+    assert client_for(outsider).get(f"/api/v1/public/branches/{branch.id}/").status_code == 404
+
 def test_the_list_is_uploaded_from_excel_or_csv(listed):
     from openpyxl import Workbook
 

@@ -172,6 +172,8 @@ export interface PricingRule {
   room_label: string | null;
   seat_category: UUID | null;
   seat_category_name: string | null;
+  /** A rule prices seats or parking bays, never both. */
+  space_kind: "seats" | "parking";
   tier: "" | "standard" | "premium";
   name: string;
   duration_unit: "hour" | "day" | "week" | "month";

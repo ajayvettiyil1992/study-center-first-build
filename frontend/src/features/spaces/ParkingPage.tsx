@@ -1,4 +1,4 @@
-import { Bike, Car, PenTool, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bike, Car, PenTool, Pencil, Plus, Receipt, Trash2 } from "lucide-react";
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { DataTable, SearchInput, useTableState } from "@/components/data-table";
@@ -31,7 +31,12 @@ export function ParkingPage() {
         title="Parking"
         description="Car and two-wheeler parking in your branches. Mark out the bays in the designer and publish: customers then book a bay for a time, with their vehicle number."
         crumbs={[{ label: "Admin", to: "/admin" }, { label: "Parking" }]}
-        actions={can(user, "spaces.manage") ? <Button onClick={() => setEditing(null)}><Plus /> New parking area</Button> : null}
+        actions={
+          <>
+            {can(user, "pricing.manage") ? <Button variant="outline" asChild><Link to="/admin/pricing?kind=parking"><Receipt /> Parking prices</Link></Button> : null}
+            {can(user, "spaces.manage") ? <Button onClick={() => setEditing(null)}><Plus /> New parking area</Button> : null}
+          </>
+        }
       />
       <Toolbar>
         <SearchInput value={t.search} onChange={t.setSearch} />
