@@ -28,6 +28,9 @@ PERMISSIONS: dict[str, str] = {
     "settings.manage": "Manage settings",
     "billing.view": "View what the organization owes the platform",
     "billing.manage": "Choose the platform pricing model and allowed users of branches and parking areas",
+    "support.view": "See customers' support tickets",
+    "support.manage": "Answer customers' support tickets and change their status",
+    "support.platform": "Raise and follow support tickets with the platform",
 }
 
 ORG_ADMIN = "org_admin"
@@ -53,7 +56,7 @@ ROLES: dict[str, dict] = {
             "layouts.manage", "templates.manage", "staff.view", "bookings.view", "bookings.manage",
             "bookings.checkin", "customers.manage", "payments.view", "payments.verify", "payments.refund",
             "events.view", "events.manage", "memberships.manage", "reports.view", "audit.view",
-            "settings.manage",
+            "settings.manage", "support.view", "support.manage",
         ],
     },
     RECEPTIONIST: {
@@ -62,7 +65,7 @@ ROLES: dict[str, dict] = {
         "permissions": [
             "organization.view", "branches.view", "spaces.view", "bookings.view", "bookings.manage",
             "bookings.checkin", "customers.manage", "payments.view", "payments.verify", "events.view",
-            "memberships.manage",
+            "memberships.manage", "support.view", "support.manage",
         ],
     },
     EVENT_MANAGER: {

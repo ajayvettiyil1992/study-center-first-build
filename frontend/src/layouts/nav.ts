@@ -12,6 +12,9 @@ import {
   Globe,
   Grid3x3,
   Layers,
+  LifeBuoy,
+  Headset,
+  Inbox,
   LayoutDashboard,
   LayoutTemplate,
   type LucideIcon,
@@ -36,6 +39,8 @@ export interface NavItem {
   permission?: string;
   /** Extra words for the top-bar "jump to" search. */
   keywords?: string;
+  /** Hidden from platform admins (it is the tenant's side of something they handle elsewhere). */
+  tenantOnly?: boolean;
 }
 
 /** Admin navigation, grouped as in the Stitch admin designs. */
@@ -53,6 +58,7 @@ export const ADMIN_NAV: { section: string; items: NavItem[] }[] = [
       { label: "Memberships", to: "/admin/memberships", icon: UserSquare2, permission: "memberships.manage", keywords: "plans subscriptions passes" },
       { label: "Events", to: "/admin/events", icon: Ticket, permission: "events.view", keywords: "workshops exams calendar" },
       { label: "Event templates", to: "/admin/event-templates", icon: LayoutTemplate, permission: "templates.manage" },
+      { label: "Support tickets", to: "/admin/tickets", icon: Inbox, permission: "support.view", keywords: "complaints tickets issues help refunds" },
     ],
   },
   {
@@ -88,6 +94,8 @@ export const ADMIN_NAV: { section: string; items: NavItem[] }[] = [
       { label: "Plan & billing", to: "/admin/billing", icon: ReceiptIndianRupee, permission: "billing.view", keywords: "platform fees subscription allowed users list excel" },
       { label: "Platform billing", to: "/admin/platform-billing", icon: Landmark, permission: "platform.admin", keywords: "statements tenants fees invoices" },
       { label: "Organizations", to: "/admin/organizations", icon: Building2, permission: "organization.view", keywords: "tenants platform" },
+      { label: "Help & support", to: "/admin/help", icon: LifeBuoy, permission: "support.platform", tenantOnly: true, keywords: "contact platform team ticket" },
+      { label: "Tenant tickets", to: "/admin/platform-tickets", icon: Headset, permission: "platform.admin", keywords: "support tenants complaints" },
     ],
   },
 ];

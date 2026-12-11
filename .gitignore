@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 backend/staticfiles/
 backend/media/
+backend/private_media/
 .pytest_cache/
 .ruff_cache/
 .coverage

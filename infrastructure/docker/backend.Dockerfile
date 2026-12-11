@@ -12,7 +12,7 @@ RUN groupadd --system app && useradd --system --gid app --home /app app \
     && apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 COPY --from=deps /usr/local /usr/local
 COPY backend/ /app/
-RUN mkdir -p /srv/static /srv/media && chown -R app:app /app /srv
+RUN mkdir -p /srv/static /srv/media /srv/private && chown -R app:app /app /srv
 USER app
 ENV DJANGO_SETTINGS_MODULE=config.settings.prod
 EXPOSE 8000

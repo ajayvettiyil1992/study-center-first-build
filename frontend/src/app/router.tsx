@@ -40,6 +40,12 @@ const MyPaymentsPage = lazy(() => import("@/features/account/AccountExtras"), "M
 const NotificationsPage = lazy(() => import("@/features/account/AccountExtras"), "NotificationsPage");
 const MyBookingsPage = lazy(() => import("@/features/account/MyBookings"), "MyBookingsPage");
 const BookingDetailPage = lazy(() => import("@/features/account/MyBookings"), "BookingDetailPage");
+const MySupportPage = lazy(() => import("@/features/support/SupportPages"), "MySupportPage");
+const MyTicketPage = lazy(() => import("@/features/support/SupportPages"), "MyTicketPage");
+const AdminTicketsPage = lazy(() => import("@/features/support/SupportPages"), "AdminTicketsPage");
+const HelpDeskPage = lazy(() => import("@/features/support/SupportPages"), "HelpDeskPage");
+const PlatformTicketsPage = lazy(() => import("@/features/support/SupportPages"), "PlatformTicketsPage");
+const AdminTicketPage = lazy(() => import("@/features/support/SupportPages"), "AdminTicketPage");
 const RoomBookingPage = lazy(() => import("@/features/booking/RoomBookingPage"), "RoomBookingPage");
 const BookingsPage = lazy(() => import("@/features/admin-bookings/BookingsPage"), "BookingsPage");
 const PricingPage = lazy(() => import("@/features/pricing/PricingPage"), "PricingPage");
@@ -91,6 +97,8 @@ export const router = createBrowserRouter([
           { path: "/account/events", element: auth(<MyEventsPage />) },
           { path: "/account/payments", element: auth(<MyPaymentsPage />) },
           { path: "/account/notifications", element: auth(<NotificationsPage />) },
+          { path: "/account/support", element: auth(<MySupportPage />) },
+          { path: "/account/support/:id", element: auth(<MyTicketPage />) },
         ],
       },
       { path: "*", element: <NotFoundPage /> },
@@ -130,6 +138,10 @@ export const router = createBrowserRouter([
       { path: "check-in", element: <Lazy><CheckInPage /></Lazy> },
       { path: "settings", element: <Lazy><SettingsPage /></Lazy> },
       { path: "site", element: <Lazy><SiteAdminPage /></Lazy> },
+      { path: "tickets", element: <Lazy><AdminTicketsPage /></Lazy> },
+      { path: "tickets/:id", element: <Lazy><AdminTicketPage /></Lazy> },
+      { path: "help", element: <Lazy><HelpDeskPage /></Lazy> },
+      { path: "platform-tickets", element: <Lazy><PlatformTicketsPage /></Lazy> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

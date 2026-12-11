@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { Bell, Bookmark, CalendarDays, CalendarPlus, CreditCard, LayoutDashboard, User, UserSquare2 } from "lucide-react";
+import { Bell, Bookmark, CalendarDays, CalendarPlus, CreditCard, LayoutDashboard, LifeBuoy, User, UserSquare2 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useUnreadCount } from "@/features/account/NotificationBell";
 import { cn } from "@/utils/cn";
@@ -12,6 +12,7 @@ const ITEMS = [
   { to: "/account/events", label: "My events", icon: CalendarDays },
   { to: "/account/payments", label: "Payments", icon: CreditCard },
   { to: "/account/notifications", label: "Notifications", icon: Bell, badge: true },
+  { to: "/account/support", label: "Support", icon: LifeBuoy },
   { to: "/account/profile", label: "Profile", icon: User },
 ];
 
