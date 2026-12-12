@@ -8,9 +8,11 @@ x-backend: &backend
   environment:
     DJANGO_STATIC_ROOT: /srv/static
     DJANGO_MEDIA_ROOT: /srv/media
+    DJANGO_PRIVATE_MEDIA_ROOT: /srv/private  # ticket attachments: never served by nginx
   volumes:
     - static:/srv/static
     - media:/srv/media
+    - private:/srv/private
   restart: unless-stopped
 
 services:
@@ -78,3 +80,4 @@ volumes:
   redisdata:
   static:
   media:
+  private:

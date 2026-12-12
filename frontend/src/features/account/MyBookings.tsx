@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarPlus, CreditCard, FileText, Loader2, RefreshCw, Timer, XCircle } from "lucide-react";
+import { ArrowLeft, CalendarPlus, CreditCard, FileText, LifeBuoy, Loader2, RefreshCw, Timer, XCircle } from "lucide-react";
 import * as React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -203,6 +203,7 @@ export function BookingDetailPage() {
                   <FileText /> Invoice {p.invoice!.number}
                 </Button>
               ))}
+              <Button className="w-full" variant="ghost" asChild><Link to={`/account/support?booking=${b.id}`}><LifeBuoy /> Report a problem</Link></Button>
             </CardContent>
           </Card>
         </div>

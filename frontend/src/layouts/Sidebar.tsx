@@ -39,7 +39,7 @@ export function useSidebarPrefs() {
 export function useVisibleNav() {
   const user = useAuth((s) => s.user);
   return React.useMemo(
-    () => ADMIN_NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.permission || can(user, i.permission)) })).filter((g) => g.items.length),
+    () => ADMIN_NAV.map((g) => ({ ...g, items: g.items.filter((i) => (!i.permission || can(user, i.permission)) && !(i.tenantOnly && user?.is_superuser)) })).filter((g) => g.items.length),
     [user],
   );
 }

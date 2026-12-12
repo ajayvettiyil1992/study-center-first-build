@@ -21,6 +21,7 @@ from apps.notifications import api as notifications
 from apps.organizations.api import OrganizationViewSet
 from apps.payments import api as payments
 from apps.pricing.api import PricingRuleViewSet, PromoCodeViewSet
+from apps.support import api as support_api
 from apps.spaces import api as spaces
 from apps.tenancy import api as tenancy
 
@@ -42,6 +43,7 @@ router.register("layouts", LayoutViewSet, basename="layout")
 router.register("seating-templates", SeatingTemplateViewSet, basename="seating-template")
 router.register("availability/blocks", MaintenanceBlockViewSet, basename="maintenance-block")
 router.register("pricing-rules", PricingRuleViewSet, basename="pricing-rule")
+router.register("support/tickets", support_api.TicketViewSet, basename="support-ticket")
 router.register("promo-codes", PromoCodeViewSet, basename="promo-code")
 router.register("my/bookings", bookings.MyBookingViewSet, basename="my-booking")
 router.register("bookings", bookings.BookingViewSet, basename="booking")
@@ -96,6 +98,7 @@ api_v1 = [
     path("organizations/<uuid:pk>/payment-settings/test/", payments.TestPaymentSettingsView.as_view(),
          name="org-payment-settings-test"),
     path("site/", tenancy.SiteView.as_view(), name="site"),
+    path("support/attachments/<uuid:pk>/", support_api.AttachmentDownloadView.as_view(), name="support-attachment"),
     path("tenancy/domain-check/", tenancy.DomainCheckView.as_view(), name="domain-check"),
     path("organizations/<uuid:pk>/domains/", tenancy.DomainListView.as_view(), name="org-domains"),
     path("domains/<uuid:domain_id>/", tenancy.DomainDetailView.as_view(), name="domain-detail"),

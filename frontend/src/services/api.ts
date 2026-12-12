@@ -157,6 +157,19 @@ export async function sendForm<T>(method: string, path: string, form: FormData):
   return (await res.json()) as T;
 }
 
+/** Authenticated fetch of a private file as a Blob (e.g. to preview a ticket attachment). */
+export async function fetchBlob(path: string): Promise<Blob> {
+  const send = (token: string | null) =>
+    fetch(buildUrl(path), { credentials: "same-origin", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  let res = await send(tokens.get());
+  if (res.status === 401) {
+    const fresh = await refreshAccessToken();
+    if (fresh) res = await send(fresh);
+  }
+  if (!res.ok) throw await toError(res);
+  return res.blob();
+}
+
 /** Authenticated binary download (invoice PDFs, CSV exports): opens or saves the file. */
 export async function downloadFile(path: string, filename: string, query?: Query): Promise<void> {
   const send = (token: string | null) =>
