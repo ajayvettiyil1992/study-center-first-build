@@ -56,12 +56,14 @@ def _organization_for(host: str):
     if row is not None:
         if row.kind == OrganizationDomain.Kind.CUSTOM and not row.is_verified:
             return None
+        if row.organization.tenant_kind == "individual":  # individuals have no site of their own
+            return None
         return row.organization
     # A subdomain whose row has not been created yet (e.g. organizations predating tenancy).
     if host.endswith("." + base):
         label = host[: -len(base) - 1]
         if "." not in label:
-            return Organization.objects.filter(slug=label).first()
+            return Organization.objects.filter(slug=label).exclude(tenant_kind="individual").first()
     return None
 
 

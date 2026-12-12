@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Copy, ExternalLink, Globe, Loader2, Plus, RefreshCw, ShieldCheck, Star, Trash2, Upload } from "lucide-react";
 import * as React from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Field, FormError } from "@/components/forms";
 import { PageHeader } from "@/components/page";
@@ -232,7 +233,7 @@ function DomainsTab({ orgId }: { orgId: string }) {
 }
 
 // ── payments ─────────────────────────────────────────────────────────────
-function PaymentsTab({ orgId }: { orgId: string }) {
+export function PaymentsTab({ orgId }: { orgId: string }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["payment-settings", orgId], queryFn: () => api.get<PaymentSettingsDTO>(`/organizations/${orgId}/payment-settings/`) });
   const [v, setV] = React.useState({ mode: "test", key_id: "", key_secret: "", webhook_secret: "", is_active: true });
@@ -371,6 +372,7 @@ export function SiteAdminPage() {
   const manageable = (orgs.data ?? []).filter((o) => canOrgWide(user, "organization.manage", o.id));
   const [orgId, setOrgId] = React.useState("");
   const [tab, setTab] = React.useState<"branding" | "domains" | "payments" | "defaults">("branding");
+  const individual = (orgs.data ?? []).find((o) => o.id === orgId)?.tenant_kind === "individual";
   React.useEffect(() => {
     if (orgId) return;
     if (site?.organization) setOrgId(site.organization.id);
@@ -386,8 +388,19 @@ export function SiteAdminPage() {
         <>
           <Tabs value={tab} onChange={setTab} items={[{ value: "branding", label: "Branding" }, { value: "domains", label: "Domains" }, { value: "payments", label: "Payments" }, { value: "defaults", label: "Defaults" }]} />
           {tab === "branding" ? <BrandingTab key={orgId} orgId={orgId} /> : null}
-          {tab === "domains" ? <DomainsTab key={orgId} orgId={orgId} /> : null}
-          {tab === "payments" ? <PaymentsTab key={orgId} orgId={orgId} /> : null}
+          {tab === "domains" ? (individual ? (
+            <Card><CardContent className="space-y-3 p-6 text-sm">
+              <p className="font-medium">Subdomains and custom domains are for organisations.</p>
+              <p className="text-muted-foreground">As a private individual your spaces are listed on the main marketplace. Register an organisation to get your own subdomain and booking site.</p>
+              <Button asChild size="sm"><Link to="/account/organisation">Register an organisation</Link></Button>
+            </CardContent></Card>
+          ) : <DomainsTab key={orgId} orgId={orgId} />) : null}
+          {tab === "payments" ? (
+            <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-6 text-sm">
+              <div><p className="font-medium">Payments have moved to Payments setup</p><p className="text-muted-foreground">Choose our gateway or your own Razorpay account, and add the bank accounts you are paid into.</p></div>
+              <Button asChild size="sm"><Link to="/admin/payments-setup">Open Payments setup</Link></Button>
+            </CardContent></Card>
+          ) : null}
           {tab === "defaults" ? <DefaultsTab key={orgId} orgId={orgId} /> : null}
         </>
       )}

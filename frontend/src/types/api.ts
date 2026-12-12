@@ -31,6 +31,8 @@ export interface Me {
   /** False for an account that has only ever signed in with Google. */
   has_password?: boolean;
   assignments: Assignment[];
+  /** individual (default on sign-up), organization (works in an organisation) or platform_admin. */
+  account_type?: "individual" | "organization" | "platform_admin";
 }
 
 /** An organization's main kind of business: it picks the illustrations on its site. */

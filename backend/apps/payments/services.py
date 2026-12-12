@@ -18,7 +18,8 @@ from django.utils import timezone
 from apps.core.domain_events import emit
 
 from . import payables
-from .gateways import GatewayError, GatewayUnavailable, gateway_for_payment, get_gateway, platform_gateway
+from .gateways import (GatewayError, GatewayUnavailable, gateway_for_payment, get_gateway, platform_gateway,
+                       select_gateway)
 from .models import Invoice, InvoiceSequence, Payment, PaymentWebhookLog, Refund
 
 log = logging.getLogger(__name__)
@@ -56,17 +57,17 @@ def create_order(user, kind: str, obj_id) -> tuple[Payment, dict]:
     if payments_for(kind, obj_id).filter(status__in=[Status.CAPTURED, Status.PARTIALLY_REFUNDED]).exists():
         raise PaymentError("This has already been paid.", "conflict", 409)
     try:
-        gateway = get_gateway(info.organization_id)
+        gateway, account = select_gateway(info.organization_id)
     except GatewayUnavailable as exc:
         raise PaymentError(str(exc), "payments_unavailable", 409) from exc
     # Reuse an open order for the same amount (double click, page reload).
     payment = payments_for(kind, obj_id).filter(status=Status.PENDING, amount=info.amount,
-                                                gateway=gateway.name).first()
+                                                gateway=gateway.name, gateway_account=account).first()
     if payment is None:
         payment = Payment.objects.create(
             organization_id=info.organization_id, branch_id=info.branch_id, user_id=info.user_id,
             payable_type=kind, payable_id=obj_id, description=info.title[:255], amount=info.amount,
-            currency=info.currency, gateway=gateway.name,
+            currency=info.currency, gateway=gateway.name, gateway_account=account,
         )
         try:
             order = gateway.create_order(amount_minor=to_minor(info.amount), currency=info.currency,

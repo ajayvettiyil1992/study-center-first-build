@@ -98,6 +98,8 @@ def took_on_own_account(payment) -> bool:
     """Money taken at the desk, or by the tenant's own Razorpay keys, never passed through the platform."""
     if payment.gateway == "offline":
         return True
+    if payment.gateway_account:  # recorded when the order was made
+        return payment.gateway_account == "own" and payment.gateway == "razorpay"
     if payment.gateway != "razorpay":
         return False  # the simulated gateway stands in for the platform's account
     from apps.payments.models import OrganizationPaymentSettings

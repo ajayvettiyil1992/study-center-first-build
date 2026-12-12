@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Armchair, BellRing, CalendarCheck, CalendarDays, CheckCheck, Clock, CreditCard, Download, MapPin, Pause, Play, PlusCircle, QrCode, RefreshCw, Ticket, UserSquare2, Wallet, XCircle } from "lucide-react";
+import { Armchair, BellRing, Building2, CalendarCheck, CalendarDays, CheckCheck, Clock, CreditCard, Download, MapPin, Pause, Play, PlusCircle, QrCode, RefreshCw, Ticket, UserSquare2, Wallet, XCircle } from "lucide-react";
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -15,6 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCheckout } from "@/features/checkout/useCheckout";
 import { AccountHeading } from "@/layouts/AccountLayout";
 import { api, ApiError, downloadFile } from "@/services/api";
+import { useAuth } from "@/stores/auth";
+import { useSite } from "@/stores/site";
 import type { Paginated } from "@/types/api";
 import type { AppNotification, Booking, EventRegistration, Membership, Pass, Payment } from "@/types/domain";
 import { cn } from "@/utils/cn";
@@ -79,6 +81,19 @@ function PassDialog({ pass, onClose }: { pass: Pass | null; onClose: () => void 
 }
 
 // ── dashboard ────────────────────────────────────────────────────────────
+/** Points individual accounts at the organisation page; hidden once the user belongs to an organisation. */
+function OrganisationNudge() {
+  const type = useAuth((s) => s.user?.account_type);
+  const site = useSite((s) => s.site?.mode === "organization");
+  if (site || type !== "individual") return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border bg-card px-5 py-4 text-sm shadow-tier1" data-testid="org-nudge">
+      <span className="flex items-center gap-2"><Building2 className="h-4 w-4 text-primary" /> You have an individual account. List your own spaces, or register or join an organisation.</span>
+      <Button size="sm" variant="outline" asChild><Link to="/account/organisation">Organisation options</Link></Button>
+    </div>
+  );
+}
+
 export function AccountDashboardPage() {
   const passes = useQuery({ queryKey: ["my-passes"], queryFn: () => api.get<Pass[]>("/attendance/my-passes/") });
   const bookings = useQuery({ queryKey: ["my-bookings", "upcoming"], queryFn: () => api.get<Paginated<Booking>>("/my/bookings/", { when: "upcoming", page_size: 5, ordering: "starts_at" }) });
@@ -111,6 +126,8 @@ export function AccountDashboardPage() {
           <Button size="sm" asChild><Link to={`/account/bookings/${pending[0].id}`}>Complete payment</Link></Button>
         </div>
       ) : null}
+
+      <OrganisationNudge />
 
       {/* Today's pass */}
       {passes.isLoading ? <Skeleton className="h-56 rounded-3xl" /> : hero ? (

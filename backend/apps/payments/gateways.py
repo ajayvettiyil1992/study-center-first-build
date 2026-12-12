@@ -154,6 +154,40 @@ def organization_gateway(organization_id) -> PaymentGateway | None:
     return _per_org[key]
 
 
+def collection_mode(organization_id) -> str | None:
+    """'platform' or 'own' when the organization has chosen (individuals: always platform); None = not chosen."""
+    if organization_id is None:
+        return None
+    from apps.organizations.models import Organization
+
+    from .models import PaymentProfile
+
+    org = Organization.objects.filter(pk=organization_id).only("tenant_kind").first()
+    if org is not None and org.tenant_kind == "individual":
+        return PaymentProfile.Collection.PLATFORM
+    profile = PaymentProfile.objects.filter(organization_id=organization_id).only("collection_mode").first()
+    return profile.collection_mode if profile else None
+
+
+def select_gateway(organization_id=None) -> tuple[PaymentGateway, str]:
+    """The gateway for a new payment and whose account it is: ('platform' | 'own')."""
+    mode = collection_mode(organization_id)
+    if mode == "own":
+        own = organization_gateway(organization_id)
+        if own is None:
+            raise GatewayUnavailable("Online payment is set to this venue's own gateway, which is not set up yet. "
+                                     "Please pay at the reception desk.")
+        return own, "own"
+    if mode == "platform":
+        try:
+            return platform_gateway(), "platform"
+        except ImproperlyConfigured as exc:
+            raise GatewayUnavailable("Online payment is not available.") from exc
+    gateway = get_gateway(organization_id)
+    own = organization_gateway(organization_id) if organization_id is not None else None
+    return gateway, ("own" if own is not None and gateway is own else "platform")
+
+
 def get_gateway(organization_id=None) -> PaymentGateway:
     """Gateway for new payments.
 
@@ -179,6 +213,8 @@ def gateway_for_payment(payment) -> PaymentGateway:
     """The gateway that took an existing payment (for verification, refunds and reconciliation)."""
     if payment.gateway == "simulated":
         return SimulatedGateway(settings.SIMULATED_GATEWAY_SECRET, settings.SIMULATED_GATEWAY_SECRET + ":wh")
+    if getattr(payment, "gateway_account", "") == "platform":
+        return platform_gateway()
     own = organization_gateway(payment.organization_id)
     if own is not None:
         return own

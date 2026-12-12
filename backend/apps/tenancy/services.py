@@ -16,14 +16,27 @@ class DomainError(Exception):
         self.field = field
 
 
+def has_own_site(organization) -> bool:
+    """Only organisations get a subdomain and custom domains; private individuals do not."""
+    return getattr(organization, "tenant_kind", "organization") != "individual"
+
+
 def subdomain_for(slug: str) -> str:
     return f"{slug}.{settings.PLATFORM_DOMAIN}".lower()
 
 
 @transaction.atomic
 def ensure_site(organization) -> None:
-    """Every organization has site settings and a verified `<slug>.<PLATFORM_DOMAIN>` address."""
+    """Every organization has site settings and a verified `<slug>.<PLATFORM_DOMAIN>` address.
+
+    A private individual's workspace has no address of its own: its spaces are listed on the platform only.
+    """
     SiteSettings.objects.get_or_create(organization=organization)
+    if not has_own_site(organization):
+        for row in OrganizationDomain.objects.filter(organization=organization):
+            forget_host(row.domain)
+            row.delete()
+        return
     wanted = subdomain_for(organization.slug)
     row = OrganizationDomain.objects.filter(organization=organization, kind=OrganizationDomain.Kind.SUBDOMAIN).first()
     if row is None:
@@ -47,6 +60,9 @@ def normalise_domain(value: str) -> str:
 
 
 def add_custom_domain(organization, raw: str) -> OrganizationDomain:
+    if not has_own_site(organization):
+        raise DomainError("Private individuals list their spaces on the platform and cannot add a domain. "
+                          "Register as an organisation to get your own address.")
     domain = normalise_domain(raw)
     base = settings.PLATFORM_DOMAIN.lower()
     if domain == base or domain.endswith("." + base):

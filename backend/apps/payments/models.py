@@ -49,6 +49,8 @@ class Payment(TimeStampedModel):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.CREATED, db_index=True)
     method = models.CharField(max_length=16, choices=Method.choices, default=Method.ONLINE)
     gateway = models.CharField(max_length=16, help_text="razorpay, simulated or offline")
+    gateway_account = models.CharField(max_length=8, blank=True, default="",
+                                       help_text="Whose account took it online: platform or own (blank = unknown)")
     gateway_order_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
     gateway_payment_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
     failure_reason = models.CharField(max_length=255, blank=True)
@@ -220,3 +222,73 @@ class OrganizationPaymentSettings(TimeStampedModel):
         from apps.core.crypto import decrypt
 
         return decrypt(self.webhook_secret_encrypted)
+
+
+class PaymentProfile(TimeStampedModel):
+    """How an organization collects online payments.
+
+    * platform — through the platform's gateway; the platform settles to the active payout bank account.
+    * own      — through the organization's own Razorpay account (OrganizationPaymentSettings).
+    Private individuals always use the platform.
+    """
+
+    class Collection(models.TextChoices):
+        PLATFORM = "platform", "Platform payment gateway"
+        OWN = "own", "Own payment gateway"
+
+    organization = models.OneToOneField("organizations.Organization", on_delete=models.CASCADE,
+                                        related_name="payment_profile")
+    collection_mode = models.CharField(max_length=8, choices=Collection.choices, default=Collection.PLATFORM)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+
+    def get_scope_ids(self):
+        return self.organization_id, None
+
+
+class PayoutBankAccount(TimeStampedModel):
+    """A bank account the platform settles to. Several may be saved; exactly one is used at a time."""
+
+    class AccountType(models.TextChoices):
+        SAVINGS = "savings", "Savings"
+        CURRENT = "current", "Current"
+
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE,
+                                     related_name="payout_accounts")
+    nickname = models.CharField(max_length=60, blank=True)
+    holder_name = models.CharField(max_length=120)
+    account_number_encrypted = models.TextField()
+    account_last4 = models.CharField(max_length=4)
+    account_type = models.CharField(max_length=8, choices=AccountType.choices, default=AccountType.SAVINGS)
+    ifsc = models.CharField(max_length=11)
+    bank_name = models.CharField(max_length=120, blank=True)
+    branch_name = models.CharField(max_length=160, blank=True)
+    address = models.CharField(max_length=300, blank=True)
+    city = models.CharField(max_length=80, blank=True)
+    state = models.CharField(max_length=80, blank=True)
+    micr = models.CharField(max_length=12, blank=True)
+    is_active = models.BooleanField(default=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+
+    scope_org_field = "organization_id"
+    scope_branch_field = None
+
+    class Meta:
+        ordering = ["-is_active", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["organization"], condition=models.Q(is_active=True),
+                                    name="one_active_payout_account"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.bank_name or self.ifsc} ••{self.account_last4}"
+
+    def get_scope_ids(self):
+        return self.organization_id, None
+
+    @property
+    def account_number(self) -> str:
+        from apps.core.crypto import decrypt
+
+        return decrypt(self.account_number_encrypted)

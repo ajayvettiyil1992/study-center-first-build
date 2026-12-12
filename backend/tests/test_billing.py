@@ -46,7 +46,7 @@ def test_own_account_and_desk_payments_owe_the_lower_rate(shop, world):
     FeeEntry.objects.all().delete()
     OrganizationPaymentSettings.objects.create(organization=world["org_a"], key_id="rzp_test_x",
                                                key_secret_encrypted="x")
-    Payment.objects.filter(pk=p.pk).update(gateway="razorpay")
+    Payment.objects.filter(pk=p.pk).update(gateway="razorpay", gateway_account="own")
     p.refresh_from_db()
     assert services.on_payment_captured(p).amount == Decimal("2.95")  # 2.5 % of ₹118
 

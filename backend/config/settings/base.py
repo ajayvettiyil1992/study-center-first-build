@@ -45,6 +45,7 @@ LOCAL_APPS = [
     "apps.layouts",
     "apps.availability",
     "apps.pricing",
+    "apps.onboarding",
     "apps.bookings",
     "apps.payments",
     "apps.memberships",

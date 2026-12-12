@@ -59,6 +59,9 @@ const CustomersPage = lazy(() => import("@/features/customers/CustomersPage"), "
 const CheckInPage = lazy(() => import("@/features/checkin/CheckInPage"), "CheckInPage");
 const SiteAdminPage = lazy(() => import("@/features/site/SiteAdminPage"), "SiteAdminPage");
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"), "SettingsPage");
+const OrganisationPage = lazy(() => import("@/features/onboarding/OrganisationPage"), "OrganisationPage");
+const OrganisationRequestsPage = lazy(() => import("@/features/onboarding/OrganisationRequestsPage"), "OrganisationRequestsPage");
+const PaymentsSetupPage = lazy(() => import("@/features/payments/PaymentsSetupPage"), "PaymentsSetupPage");
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return (
@@ -97,6 +100,7 @@ export const router = createBrowserRouter([
           { path: "/account/events", element: auth(<MyEventsPage />) },
           { path: "/account/payments", element: auth(<MyPaymentsPage />) },
           { path: "/account/notifications", element: auth(<NotificationsPage />) },
+          { path: "/account/organisation", element: auth(<OrganisationPage />) },
           { path: "/account/support", element: auth(<MySupportPage />) },
           { path: "/account/support/:id", element: auth(<MyTicketPage />) },
         ],
@@ -138,6 +142,8 @@ export const router = createBrowserRouter([
       { path: "check-in", element: <Lazy><CheckInPage /></Lazy> },
       { path: "settings", element: <Lazy><SettingsPage /></Lazy> },
       { path: "site", element: <Lazy><SiteAdminPage /></Lazy> },
+      { path: "payments-setup", element: <Lazy><PaymentsSetupPage /></Lazy> },
+      { path: "organisation-requests", element: <Lazy><OrganisationRequestsPage /></Lazy> },
       { path: "tickets", element: <Lazy><AdminTicketsPage /></Lazy> },
       { path: "tickets/:id", element: <Lazy><AdminTicketPage /></Lazy> },
       { path: "help", element: <Lazy><HelpDeskPage /></Lazy> },

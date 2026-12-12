@@ -190,6 +190,24 @@ export function HomePage() {
         </section>
       ) : null}
 
+      {/* For venue owners: list as an individual or register an organisation (platform site only) */}
+      {!orgSite ? (
+        <section className="container pb-20">
+          <div className="grid grid-cols-1 gap-6 rounded-3xl border bg-card p-8 shadow-tier1 sm:p-10 lg:grid-cols-12 lg:items-center" data-testid="host-cta">
+            <div className="lg:col-span-8">
+              <h2 className="text-balance text-2xl font-medium tracking-[-0.03em] sm:text-3xl">Run a study centre or hall?</h2>
+              <p className="mt-3 max-w-2xl text-muted-foreground">
+                List your spaces as a private individual on this marketplace, or register your organisation to get your own subdomain, booking site and payment account. Organisation requests are reviewed by our team.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
+              <Button size="lg" className="rounded-full" asChild><Link to="/account/organisation"><Building2 /> Register your organisation</Link></Button>
+              {status !== "authenticated" ? <Button size="lg" variant="outline" className="rounded-full" asChild><Link to="/register">Create an account</Link></Button> : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {/* Closing line, set large on the paper */}
       <section className="relative isolate overflow-hidden">
         <HairlineBackdrop figure="blinds" className="-bottom-56 -left-28 w-[38rem]" />

@@ -54,12 +54,19 @@ def _site_allows(request, user) -> bool:
     return can_use_site(user, getattr(request, "tenant", None))
 
 
+def account_type(user) -> str:
+    from apps.onboarding.services import account_type as kind
+
+    return kind(user)
+
+
 def me_payload(user) -> dict:
     return {
         **UserSerializer(user).data,
         "is_staff_member": rbac.is_staff_member(user),
         "has_password": user.has_usable_password(),
         "assignments": rbac.effective_permissions(user),
+        "account_type": account_type(user),
     }
 
 

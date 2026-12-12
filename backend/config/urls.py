@@ -21,6 +21,8 @@ from apps.notifications import api as notifications
 from apps.organizations.api import OrganizationViewSet
 from apps.payments import api as payments
 from apps.pricing.api import PricingRuleViewSet, PromoCodeViewSet
+from apps.onboarding import api as onboarding
+from apps.payments import payouts
 from apps.support import api as support_api
 from apps.spaces import api as spaces
 from apps.tenancy import api as tenancy
@@ -80,8 +82,21 @@ auth_patterns = [
     path("google/finish/", google_auth.GoogleFinishView.as_view(), name="auth-google-finish"),
 ]
 
+onboarding_patterns = [
+    path("me/", onboarding.MyOnboardingView.as_view(), name="onboarding-me"),
+    path("requests/", onboarding.MyRequestsView.as_view(), name="onboarding-requests"),
+    path("requests/<uuid:pk>/cancel/", onboarding.CancelRequestView.as_view(), name="onboarding-cancel"),
+    path("subdomain-check/", onboarding.SubdomainCheckView.as_view(), name="onboarding-subdomain-check"),
+    path("organizations/", onboarding.JoinableOrganizationsView.as_view(), name="onboarding-organizations"),
+    path("individual-workspace/", onboarding.IndividualWorkspaceView.as_view(), name="onboarding-individual"),
+    path("admin/requests/", onboarding.AdminRequestListView.as_view(), name="onboarding-admin-requests"),
+    path("admin/requests/<uuid:pk>/<slug:action>/", onboarding.AdminDecisionView.as_view(),
+         name="onboarding-admin-decision"),
+]
+
 api_v1 = [
     path("auth/", include(auth_patterns)),
+    path("onboarding/", include(onboarding_patterns)),
     path("admin/overview/", OverviewView.as_view(), name="admin-overview"),
     path("reports/<slug:name>/", ReportView.as_view(), name="report"),
     path("availability/rooms/<uuid:room_id>/", RoomAvailabilityView.as_view(), name="room-availability"),
@@ -97,6 +112,15 @@ api_v1 = [
          name="org-payment-settings"),
     path("organizations/<uuid:pk>/payment-settings/test/", payments.TestPaymentSettingsView.as_view(),
          name="org-payment-settings-test"),
+    path("organizations/<uuid:pk>/payment-profile/", payouts.PaymentProfileView.as_view(), name="org-payment-profile"),
+    path("organizations/<uuid:pk>/payout-accounts/", payouts.PayoutAccountListView.as_view(),
+         name="org-payout-accounts"),
+    path("organizations/<uuid:pk>/payout-accounts/<uuid:account_id>/", payouts.PayoutAccountDetailView.as_view(),
+         name="org-payout-account"),
+    path("organizations/<uuid:pk>/payout-accounts/<uuid:account_id>/activate/",
+         payouts.PayoutAccountActivateView.as_view(), name="org-payout-account-activate"),
+    path("payments/ifsc/<str:code>/", payouts.IfscLookupView.as_view(), name="ifsc-lookup"),
+    path("payments/payout-overview/", payouts.PayoutOverviewView.as_view(), name="payout-overview"),
     path("site/", tenancy.SiteView.as_view(), name="site"),
     path("support/attachments/<uuid:pk>/", support_api.AttachmentDownloadView.as_view(), name="support-attachment"),
     path("tenancy/domain-check/", tenancy.DomainCheckView.as_view(), name="domain-check"),
