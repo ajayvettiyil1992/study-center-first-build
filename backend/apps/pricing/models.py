@@ -17,6 +17,8 @@ class DurationUnit(models.TextChoices):
     DAY = "day", "Day"
     WEEK = "week", "Week"
     MONTH = "month", "Month"
+    QUARTER = "quarter", "Quarter"
+    HALF_YEAR = "halfyear", "Half year"
 
 
 class SpaceKind(models.TextChoices):
@@ -30,7 +32,7 @@ class PricingRule(TimeStampedModel):
     A rule prices one kind of space: seats, or parking bays. A branch-wide or "any category" rule for seats
     never prices a parking bay, and the other way round, so parking keeps its own prices.
 
-    The most specific matching rule wins: room (8) > seat category (4) > tier (2) > branch (1);
+    The most specific matching rule wins: room (16) > floor (8) > seat category (4) > tier (2) > branch (1);
     ties are broken by `priority` (higher first), then by newest.
     """
 
@@ -38,6 +40,8 @@ class PricingRule(TimeStampedModel):
                                      related_name="pricing_rules")
     branch = models.ForeignKey("branches.Branch", on_delete=models.CASCADE, null=True, blank=True,
                                related_name="pricing_rules")
+    floor = models.ForeignKey("spaces.Floor", on_delete=models.CASCADE, null=True, blank=True,
+                              related_name="pricing_rules")
     room = models.ForeignKey("spaces.Room", on_delete=models.CASCADE, null=True, blank=True,
                              related_name="pricing_rules")
     seat_category = models.ForeignKey("spaces.SeatCategory", on_delete=models.CASCADE, null=True, blank=True,
@@ -82,7 +86,7 @@ class PricingRule(TimeStampedModel):
 
     @property
     def specificity(self) -> int:
-        return (8 if self.room_id else 0) + (4 if self.seat_category_id else 0) + (2 if self.tier else 0) + (
+        return (16 if self.room_id else 0) + (8 if self.floor_id else 0) + (4 if self.seat_category_id else 0) + (2 if self.tier else 0) + (
             1 if self.branch_id else 0)
 
 

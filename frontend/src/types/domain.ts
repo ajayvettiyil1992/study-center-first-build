@@ -1,7 +1,10 @@
 /** DTOs for milestones 4–10 (availability, bookings, payments, memberships, events, notifications, reports). */
 import type { UUID } from "./api";
 
-export type DurationUnit = "hour" | "day" | "week" | "month" | "custom";
+/** What a customer picks when booking; each floor offers some of them. */
+export type BookingUnit = "hour" | "day" | "week" | "month" | "quarter" | "halfyear";
+export type PeriodUnit = Exclude<BookingUnit, "hour">;
+export type DurationUnit = BookingUnit | "custom";
 export type SeatAvailability = "available" | "occupied" | "held" | "unavailable" | "mine" | "event";
 
 export interface AvailabilitySeat {
@@ -168,6 +171,8 @@ export interface PricingRule {
   organization: UUID;
   branch: UUID | null;
   branch_name: string | null;
+  floor: UUID | null;
+  floor_name: string | null;
   room: UUID | null;
   room_label: string | null;
   seat_category: UUID | null;
@@ -176,7 +181,7 @@ export interface PricingRule {
   space_kind: "seats" | "parking";
   tier: "" | "standard" | "premium";
   name: string;
-  duration_unit: "hour" | "day" | "week" | "month";
+  duration_unit: BookingUnit;
   price: string;
   currency: string;
   tax_percent: string;
@@ -215,7 +220,7 @@ export interface MembershipPlan {
   seat_mode: "flexible" | "assigned";
   seat_category: UUID | null;
   seat_category_name: string | null;
-  duration_unit: "day" | "week" | "month";
+  duration_unit: PeriodUnit;
   duration_count: number;
   price: string;
   currency: string;

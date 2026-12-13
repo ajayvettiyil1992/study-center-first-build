@@ -31,6 +31,8 @@ class MembershipPlan(TimeStampedModel):
         DAY = "day", "Day"
         WEEK = "week", "Week"
         MONTH = "month", "Month"
+        QUARTER = "quarter", "Quarter"
+        HALF_YEAR = "halfyear", "Half year"
 
     organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE,
                                      related_name="membership_plans")
@@ -41,7 +43,7 @@ class MembershipPlan(TimeStampedModel):
     seat_mode = models.CharField(max_length=10, choices=SeatMode.choices, default=SeatMode.FLEXIBLE)
     seat_category = models.ForeignKey("spaces.SeatCategory", on_delete=models.PROTECT, null=True, blank=True,
                                       related_name="+", help_text="Restrict to one seat category")
-    duration_unit = models.CharField(max_length=6, choices=Unit.choices, default=Unit.MONTH)
+    duration_unit = models.CharField(max_length=8, choices=Unit.choices, default=Unit.MONTH)
     duration_count = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1)])
     price = models.DecimalField(**MONEY, validators=[MinValueValidator(0)])
     currency = models.CharField(max_length=3, default="INR")

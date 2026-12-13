@@ -12,10 +12,11 @@ import { ConfirmDialog, Dialog, DialogContent, DialogFooter, DialogHeader, Dialo
 import { Input, Select } from "@/components/ui/input";
 import { useList, useOptions, useRemove, useSave } from "@/hooks/useResource";
 import { ApiError } from "@/services/api";
-import type { Branch, Organization, Room, SeatCategory } from "@/types/api";
+import type { Branch, Floor, Organization, Room, SeatCategory } from "@/types/api";
 import type { PricingRule, PromoCode } from "@/types/domain";
 import { formatDate, formatDateTime, formatMoney, titleCase } from "@/utils/format";
 import { PARKING_CATEGORIES } from "@/editor/types";
+import { BOOKING_UNITS, UNIT_LABEL, UNIT_NOUN } from "@/utils/units";
 
 type SpaceKind = "seats" | "parking";
 
@@ -38,14 +39,15 @@ function RuleForm({ initial, kind: startKind, onDone }: { initial?: PricingRule;
   const orgs = useOptions<Organization>("organizations");
   const { v, set, setV } = useForm({
     space_kind: initial?.space_kind ?? startKind ?? "seats",
-    organization: initial?.organization ?? "", branch: initial?.branch ?? "", room: initial?.room ?? "",
+    organization: initial?.organization ?? "", branch: initial?.branch ?? "", floor: initial?.floor ?? "", room: initial?.room ?? "",
     seat_category: initial?.seat_category ?? "", tier: initial?.tier ?? "", name: initial?.name ?? "",
     duration_unit: initial?.duration_unit ?? "hour", price: initial?.price ?? "", tax_percent: initial?.tax_percent ?? "0",
     currency: initial?.currency ?? "INR", priority: String(initial?.priority ?? 0), is_active: initial?.is_active ?? true,
     valid_from: initial?.valid_from ?? "", valid_until: initial?.valid_until ?? "",
   });
   const branches = useOptions<Branch>("branches", { organization: (v.organization as string) || undefined }, !!v.organization);
-  const rooms = useOptions<Room>("rooms", { branch: (v.branch as string) || undefined }, !!v.branch);
+  const floors = useOptions<Floor>("floors", { branch: (v.branch as string) || undefined }, !!v.branch);
+  const rooms = useOptions<Room>("rooms", { branch: (v.branch as string) || undefined, floor: (v.floor as string) || undefined }, !!v.branch);
   const cats = useOptions<SeatCategory>("seat-categories");
   const parking = v.space_kind === "parking";
   // Seats and parking bays are priced separately: the room and category lists only offer the chosen kind.
@@ -61,7 +63,7 @@ function RuleForm({ initial, kind: startKind, onDone }: { initial?: PricingRule;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const data = { ...v, branch: nullIfBlank(v.branch), room: nullIfBlank(v.room), seat_category: nullIfBlank(v.seat_category), valid_from: nullIfBlank(v.valid_from), valid_until: nullIfBlank(v.valid_until), priority: Number(v.priority) };
+      const data = { ...v, branch: nullIfBlank(v.branch), floor: nullIfBlank(v.floor), room: nullIfBlank(v.room), seat_category: nullIfBlank(v.seat_category), valid_from: nullIfBlank(v.valid_from), valid_until: nullIfBlank(v.valid_until), priority: Number(v.priority) };
       await save.mutateAsync({ id: initial?.id, data: data as never });
       toast.success("Price saved");
       onDone();
@@ -86,11 +88,12 @@ function RuleForm({ initial, kind: startKind, onDone }: { initial?: PricingRule;
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Name"><Input value={v.name as string} onChange={set("name")} placeholder={parking ? "Car parking, hourly" : "Standard hourly"} required /></Field>
         <Field label="Organization"><Select value={v.organization as string} onChange={set("organization")} disabled={!!initial}><option value="">Select…</option>{orgs.data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></Field>
-        <Field label="Branch" hint="Empty = all branches"><Select value={v.branch as string} onChange={set("branch")}><option value="">All branches</option>{branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
+        <Field label="Branch" hint="Empty = all branches"><Select value={v.branch as string} onChange={(e) => setV((c) => ({ ...c, branch: e.target.value, floor: "", room: "" }))}><option value="">All branches</option>{branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
+        <Field label="Floor" hint="Empty = all floors"><Select value={v.floor as string} onChange={(e) => setV((c) => ({ ...c, floor: e.target.value, room: "" }))} disabled={!v.branch}><option value="">All floors</option>{floors.data?.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select></Field>
         <Field label={parking ? "Parking area" : "Room"} hint={parking ? "Empty = all parking areas" : "Empty = all rooms"}><Select value={v.room as string} onChange={set("room")} disabled={!v.branch}><option value="">{parking ? "All parking areas" : "All rooms"}</option>{roomChoices?.map((r) => <option key={r.id} value={r.id}>{r.number} · {r.name}</option>)}</Select></Field>
         <Field label={parking ? "Vehicle" : "Seat category"}><Select value={v.seat_category as string} onChange={set("seat_category")}><option value="">{parking ? "Any vehicle" : "Any category"}</option>{catChoices?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
         {parking ? null : <Field label="Tier"><Select value={v.tier as string} onChange={set("tier")}><option value="">Any tier</option><option value="standard">Standard</option><option value="premium">Premium</option></Select></Field>}
-        <Field label="Per"><Select value={v.duration_unit as string} onChange={set("duration_unit")}>{["hour", "day", "week", "month"].map((u) => <option key={u} value={u}>{titleCase(u)}</option>)}</Select></Field>
+        <Field label="Per"><Select value={v.duration_unit as string} onChange={set("duration_unit")}>{BOOKING_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABEL[u]} (per {UNIT_NOUN[u]})</option>)}</Select></Field>
         <Field label="Price"><Input type="number" step="0.01" min="0" value={v.price as string} onChange={set("price")} required /></Field>
         <Field label="Tax %"><Input type="number" step="0.01" min="0" max="100" value={v.tax_percent as string} onChange={set("tax_percent")} /></Field>
         <Field label="Currency"><Input value={v.currency as string} onChange={set("currency")} maxLength={3} /></Field>
@@ -102,7 +105,7 @@ function RuleForm({ initial, kind: startKind, onDone }: { initial?: PricingRule;
       <p className="text-xs text-muted-foreground">
         {parking
           ? "Parking bays use parking prices only, never seat prices. The most specific matching price wins: parking area, then vehicle, then branch."
-          : "Seats use seat prices only, never parking prices. The most specific matching price wins: room, then seat category, then tier, then branch."}
+          : "Seats use seat prices only, never parking prices. The most specific matching price wins: room, then floor, then seat category, then tier, then branch. A floor only shows the booking types it offers (set on the Floors page)."}
       </p>
       <DialogFooter><Button type="submit" disabled={save.isPending}>Save</Button></DialogFooter>
     </form>
@@ -188,14 +191,14 @@ export function PricingPage() {
           <Toolbar>
             <SearchInput value={rulesT.search} onChange={rulesT.setSearch} />
             <Select className="sm:w-48" value={rulesT.filters.space_kind ?? ""} onChange={(e) => rulesT.setFilter("space_kind", e.target.value)} aria-label="Space"><option value="">Seats and parking</option><option value="seats">Seats</option><option value="parking">Parking bays</option></Select>
-            <Select className="sm:w-40" value={rulesT.filters.duration_unit ?? ""} onChange={(e) => rulesT.setFilter("duration_unit", e.target.value)} aria-label="Unit"><option value="">Any unit</option>{["hour", "day", "week", "month"].map((u) => <option key={u} value={u}>{titleCase(u)}</option>)}</Select>
+            <Select className="sm:w-40" value={rulesT.filters.duration_unit ?? ""} onChange={(e) => rulesT.setFilter("duration_unit", e.target.value)} aria-label="Unit"><option value="">Any unit</option>{BOOKING_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}</Select>
           </Toolbar>
           <DataTable data={rules.data} isLoading={rules.isLoading} error={rules.error} page={rulesT.page} pageSize={rulesT.pageSize} onPageChange={rulesT.setPage} ordering={rulesT.ordering} onOrderingChange={rulesT.setOrdering}
             empty={{ title: "No price rules", description: "Bookings cannot be priced until at least one rule exists for that duration." }}
             columns={[
               { key: "name", header: "Name", sortKey: "name", cell: (r) => <span className="font-medium">{r.name}</span> },
-              { key: "applies", header: "Applies to", cell: (r) => [r.space_kind === "parking" ? "Parking bays" : "Seats", r.branch_name ?? "All branches", r.room_label, r.seat_category_name, r.tier && titleCase(r.tier)].filter(Boolean).join(" · ") },
-              { key: "price", header: "Price", sortKey: "price", cell: (r) => <span>{formatMoney(r.price, r.currency)} / {r.duration_unit}{Number(r.tax_percent) ? <span className="text-xs text-muted-foreground"> + {r.tax_percent}% tax</span> : null}</span> },
+              { key: "applies", header: "Applies to", cell: (r) => [r.space_kind === "parking" ? "Parking bays" : "Seats", r.branch_name ?? "All branches", r.floor_name, r.room_label, r.seat_category_name, r.tier && titleCase(r.tier)].filter(Boolean).join(" · ") },
+              { key: "price", header: "Price", sortKey: "price", cell: (r) => <span>{formatMoney(r.price, r.currency)} / {UNIT_NOUN[r.duration_unit] ?? r.duration_unit}{Number(r.tax_percent) ? <span className="text-xs text-muted-foreground"> + {r.tax_percent}% tax</span> : null}</span> },
               { key: "valid", header: "Valid", cell: (r) => (r.valid_from || r.valid_until ? `${formatDate(r.valid_from)} – ${formatDate(r.valid_until)}` : "Always") },
               { key: "active", header: "", cell: (r) => (r.is_active ? <Badge variant="success">Active</Badge> : <Badge variant="secondary">Off</Badge>) },
             ]}

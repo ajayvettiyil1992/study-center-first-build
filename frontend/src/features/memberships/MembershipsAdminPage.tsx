@@ -61,7 +61,7 @@ function PlanForm({ initial, onDone }: { initial?: MembershipPlan; onDone: () =>
         <Field label="Seat category"><Select value={v.seat_category} onChange={set("seat_category")}><option value="">Any</option>{cats.data?.filter((c) => !c.organization || c.organization === v.organization).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Length"><Input type="number" min={1} value={v.duration_count} onChange={set("duration_count")} /></Field>
-          <Field label="Unit"><Select value={v.duration_unit} onChange={set("duration_unit")}><option value="day">Days</option><option value="week">Weeks</option><option value="month">Months</option></Select></Field>
+          <Field label="Unit"><Select value={v.duration_unit} onChange={set("duration_unit")}><option value="day">Days</option><option value="week">Weeks</option><option value="month">Months</option><option value="quarter">Quarters</option><option value="halfyear">Half years</option></Select></Field>
         </div>
         <Field label="Price"><Input type="number" step="0.01" min="0" value={v.price} onChange={set("price")} required /></Field>
         <Field label="Tax %"><Input type="number" step="0.01" min="0" value={v.tax_percent} onChange={set("tax_percent")} /></Field>

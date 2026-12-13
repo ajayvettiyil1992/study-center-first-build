@@ -1,6 +1,8 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, CalendarPlus, Eye, Loader2, Plus, XCircle } from "lucide-react";
 import * as React from "react";
+import type { BookingUnit } from "@/types/domain";
+import { BOOKING_UNITS, UNIT_LABEL, UNIT_MAX, UNIT_QTY, unitNoun } from "@/utils/units";
 import { toast } from "sonner";
 import { CustomerPicker } from "@/components/customer-picker";
 import { DataTable, SearchInput, useTableState } from "@/components/data-table";
@@ -119,7 +121,7 @@ function BookingDetail({ id, onClose }: { id: string; onClose: () => void }) {
       </div>
       <div className="rounded-3xl border px-4 py-2">
         <InfoRow label={`When (${tz})`}>{formatRange(b.starts_at, b.ends_at, tz)}</InfoRow>
-        <InfoRow label="Type">{titleCase(b.duration_unit)} × {b.quantity}</InfoRow>
+        <InfoRow label="Type">{UNIT_LABEL[b.duration_unit as BookingUnit] ?? titleCase(b.duration_unit)} × {b.quantity}</InfoRow>
         <InfoRow label="Repeat">{b.recurrence?.count ? `Weekly × ${b.recurrence.count}` : "None (single booking)"}</InfoRow>
       </div>
       {b.items.length > 1 ? (
@@ -149,7 +151,7 @@ function BookingDetail({ id, onClose }: { id: string; onClose: () => void }) {
       ) : null}
       <div className="sticky bottom-0 -mx-6 -mb-5 flex flex-wrap justify-end gap-2 border-t bg-card px-6 py-4">
         {manage && (b.status === "confirmed" || b.status === "pending_payment") ? <Button variant="outline" className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-700" onClick={() => setCancelOpen(true)}><XCircle /> Cancel{b.status === "confirmed" ? " & refund" : ""}</Button> : null}
-        {b.actions.can_extend && manage ? <Button variant="outline" disabled={busy} onClick={() => act(() => api.post(`/bookings/${b.id}/extend/`, { quantity: 1 }), `Extended by one ${b.duration_unit === "custom" ? "hour" : b.duration_unit} (new booking awaiting payment)`)}><CalendarPlus /> Extend +1</Button> : null}
+        {b.actions.can_extend && manage ? <Button variant="outline" disabled={busy} onClick={() => act(() => api.post(`/bookings/${b.id}/extend/`, { quantity: 1 }), `Extended by one ${b.duration_unit === "custom" ? "hour" : unitNoun(b.duration_unit)} (new booking awaiting payment)`)}><CalendarPlus /> Extend +1</Button> : null}
         {b.actions.can_pay && verify ? <Button onClick={() => setPayOpen(true)}><Banknote /> Record payment</Button> : <Button variant="ghost" onClick={onClose}>Close</Button>}
       </div>
       <OfflinePaymentDialog open={payOpen} onOpenChange={setPayOpen} kind="booking" id={b.id} amount={b.total} currency={b.currency} onDone={() => { refresh(); q.refetch(); }} />
@@ -174,7 +176,7 @@ function NewBookingDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   const [customer, setCustomer] = React.useState<Customer | null>(null);
   const branch = branches.data?.find((b) => b.id === branchId);
   const tz = branch?.timezone ?? "Asia/Kolkata";
-  const [unit, setUnit] = React.useState<"hour" | "day" | "week" | "month">("hour");
+  const [unit, setUnit] = React.useState<BookingUnit>("hour");
   const [date, setDate] = React.useState(todayIn(tz));
   const [time, setTime] = React.useState("10:00");
   const [quantity, setQuantity] = React.useState(2);
@@ -243,8 +245,8 @@ function NewBookingDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
               <Field label="Branch"><Select value={branchId} onChange={(e) => { setBranchId(e.target.value); setRoomId(""); }}><option value="">Select…</option>{branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
               <Field label="Room"><Select value={roomId} onChange={(e) => setRoomId(e.target.value)} disabled={!branchId}><option value="">Select…</option>{rooms.data?.filter((r) => r.layout_version).map((r) => <option key={r.id} value={r.id}>{r.number} · {r.name}</option>)}</Select></Field>
               <div className="grid grid-cols-2 gap-2">
-                <Field label="Type"><Select value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)}><option value="hour">Hourly</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></Select></Field>
-                <Field label={unit === "hour" ? "Hours" : `${titleCase(unit)}s`}><Input type="number" min={1} value={quantity} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))} /></Field>
+                <Field label="Type"><Select value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)}>{BOOKING_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}</Select></Field>
+                <Field label={UNIT_QTY[unit]}><Input type="number" min={1} max={UNIT_MAX[unit]} value={quantity} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))} /></Field>
                 <Field label="Date"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
                 {unit === "hour" ? <Field label="Start"><Input type="time" step={1800} value={time} onChange={(e) => setTime(e.target.value)} /></Field> : null}
               </div>
@@ -313,7 +315,7 @@ export function BookingsPage() {
           { key: "customer", header: "Customer", cell: (b) => <div className="flex items-center gap-3"><Avatar name={b.customer.full_name} className="h-9 w-9 text-xs" /><div className="min-w-0"><div className="truncate font-semibold">{b.customer.full_name}</div><div className="truncate text-xs text-muted-foreground">{b.customer.phone || b.customer.email}</div></div></div> },
           { key: "when", header: "When", sortKey: "starts_at", cell: (b) => <span className="whitespace-nowrap">{formatRange(b.starts_at, b.ends_at, b.branch_timezone)}</span> },
           { key: "seats", header: "Room & seats", cell: (b) => <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{b.items[0]?.room_number ? `${b.items[0].room_number} · ` : ""}{Array.from(new Set(b.items.map((i) => i.seat_number))).join(", ")}{b.vehicle_number ? ` · ${b.vehicle_number}` : ""}</span> },
-          { key: "type", header: "Type", cell: (b) => titleCase(b.duration_unit) },
+          { key: "type", header: "Type", cell: (b) => UNIT_LABEL[b.duration_unit as BookingUnit] ?? titleCase(b.duration_unit) },
           { key: "total", header: "Total", sortKey: "total", cell: (b) => <span className="font-semibold tabular-nums">{formatMoney(b.total, b.currency)}</span> },
           { key: "status", header: "Status", cell: (b) => <div className="flex flex-col gap-1"><StatusBadge status={b.status} /><StatusBadge status={b.payment_status} /></div> },
         ]}

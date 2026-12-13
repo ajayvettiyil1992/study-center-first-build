@@ -17,6 +17,7 @@ from datetime import timezone as dt_timezone
 from django.utils import timezone
 
 from apps.branches.models import BranchSetting, OperatingHours
+from apps.spaces.models import BOOKING_UNITS  # what a customer picks; a floor offers some or all of them
 
 DEFAULTS = {
     "hold_minutes": 10,  # how long seats are held while the customer pays
@@ -30,7 +31,11 @@ DEFAULTS = {
     "checkin_early_minutes": 30,  # QR check-in opens this long before the start
 }
 
-UNITS = ("hour", "day", "week", "month", "custom")
+# Whole-day periods, booked from a start date (midnight to midnight, branch-local).
+PERIOD_UNITS = ("day", "week", "month", "quarter", "halfyear")
+UNIT_LABELS = {"hour": "Hourly", "day": "Daily", "week": "Weekly", "month": "Monthly", "quarter": "Quarterly",
+               "halfyear": "Half-yearly"}
+UNITS = (*BOOKING_UNITS, "custom")
 
 
 class ScheduleError(Exception):
@@ -183,6 +188,8 @@ def build_schedule(branch, *, start: datetime, unit: str, quantity: int = 1, end
             "day": lambda: first + timedelta(days=quantity),
             "week": lambda: first + timedelta(weeks=quantity),
             "month": lambda: add_months(first, quantity),
+            "quarter": lambda: add_months(first, 3 * quantity),
+            "halfyear": lambda: add_months(first, 6 * quantity),
         }[unit]()
         base = [(local_midnight(first, tz), local_midnight(last, tz))]
         units = [quantity]

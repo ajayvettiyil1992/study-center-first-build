@@ -36,7 +36,7 @@ export function Preview3DPage() {
     queryFn: () => layoutApi.version(roomId, publishedNumber as number),
     enabled: !!roomId && !!publishedNumber,
   });
-  const categories = useCategoriesFor(layout.data?.room.organization);
+  const categories = useCategoriesFor(layout.data?.room.organization, layout.data?.room.branch);
   const categoryColors = React.useMemo(() => Object.fromEntries((categories.data ?? []).map((c) => [c.code, c.color])), [categories.data]);
 
   const effectiveSource: Source = publishedNumber ? source : "draft";

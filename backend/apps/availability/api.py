@@ -73,6 +73,34 @@ class RoomAvailabilityView(APIView):
         return Response(services.room_availability(room, start, end, request.user))
 
 
+class RoomBookingOptionsView(APIView):
+    """`GET /availability/rooms/{room}/booking-options/`: the booking types the room's floor offers that have
+    a price, with the lowest price per unit among the room's seats."""
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses={200: dict}, tags=["availability"])
+    def get(self, request, room_id):
+        from apps.bookings.policy import UNIT_LABELS
+        from apps.pricing.services import candidate_rules, rule_for
+
+        room = visible_room(request, room_id)
+        floor = room.floor
+        seats = list(Seat.objects.filter(room=room, is_active=True, maintenance_status=Seat.Maintenance.OK)
+                     .select_related("room", "category"))
+        options = []
+        for unit in floor.offered_units:
+            rules = list(candidate_rules(room.branch.organization_id, unit))
+            prices = [r for r in (rule_for(seat, unit, rules) for seat in seats) if r is not None]
+            if not prices:
+                continue
+            low = min(prices, key=lambda r: r.price)
+            options.append({"unit": unit, "label": UNIT_LABELS[unit], "from_price": str(low.price),
+                            "currency": low.currency})
+        return Response({"room": str(room.id), "floor": {"id": str(floor.id), "name": floor.name},
+                         "offered_units": floor.offered_units, "options": options})
+
+
 class BlockSerializer(serializers.ModelSerializer):
     seat_number = serializers.CharField(source="seat.seat_number", read_only=True)
     room_number = serializers.CharField(source="room.number", read_only=True)

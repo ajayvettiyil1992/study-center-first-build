@@ -13,10 +13,14 @@ import { ConfirmDialog, Dialog, DialogContent, DialogFooter, DialogHeader, Dialo
 import { Input, Select } from "@/components/ui/input";
 import { useList, useOptions, useRemove, useSave } from "@/hooks/useResource";
 import { canOrgWide, useAuth } from "@/stores/auth";
-import type { Organization, SeatCategory } from "@/types/api";
+import type { Branch, Organization, SeatCategory } from "@/types/api";
+
+/** "Window seat" -> "window-seat": the code is made from the name unless someone typed one. */
+const slugify = (name: string) => name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
 
 const schema = z.object({
   organization: z.string().uuid("Select an organization"),
+  branch: z.string(),
   code: z.string().regex(/^[a-z0-9_-]+$/, "Lowercase letters, numbers, - and _").max(64),
   name: z.string().min(1).max(100),
   description: z.string().max(255),
@@ -34,7 +38,7 @@ function CategoryForm({ initial, onDone }: { initial?: SeatCategory; onDone: () 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      organization: initial?.organization ?? "", code: initial?.code ?? "", name: initial?.name ?? "",
+      organization: initial?.organization ?? "", branch: initial?.branch ?? "", code: initial?.code ?? "", name: initial?.name ?? "",
       description: initial?.description ?? "", is_premium: initial?.is_premium ?? false, color: initial?.color ?? "#64748b",
       sort_order: initial?.sort_order ?? 100,
     },
@@ -43,9 +47,17 @@ function CategoryForm({ initial, onDone }: { initial?: SeatCategory; onDone: () 
     if (!initial && orgs.data?.length === 1) form.setValue("organization", orgs.data[0].id);
   }, [orgs.data, initial, form]);
   const e = form.formState.errors;
-  const submit = form.handleSubmit(async ({ organization, ...rest }) => {
+  const org = form.watch("organization");
+  const branches = useOptions<Branch>("branches", { organization: org || undefined }, !!org);
+  const [codeTouched, setCodeTouched] = React.useState(!!initial);
+  const name = form.watch("name");
+  React.useEffect(() => {
+    if (!codeTouched) form.setValue("code", slugify(name));
+  }, [name, codeTouched, form]);
+  const submit = form.handleSubmit(async ({ organization, branch, ...rest }) => {
     try {
-      await save.mutateAsync({ id: initial?.id, data: initial ? rest : { organization, ...rest } });
+      const data = { ...rest, branch: branch || null };
+      await save.mutateAsync({ id: initial?.id, data: initial ? data : { organization, ...data } });
       toast.success(initial ? "Category updated" : "Category created");
       onDone();
     } catch (err) {
@@ -63,7 +75,13 @@ function CategoryForm({ initial, onDone }: { initial?: SeatCategory; onDone: () 
       </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Name" error={e.name?.message}><Input {...form.register("name")} /></Field>
-        <Field label="Code" error={e.code?.message}><Input {...form.register("code")} /></Field>
+        <Field label="Code" error={e.code?.message} hint="Used by the floor designer; made from the name"><Input {...form.register("code", { onChange: () => setCodeTouched(true) })} /></Field>
+        <Field label="Branch" error={e.branch?.message} hint="Empty = every branch" className="sm:col-span-2">
+          <Select {...form.register("branch")} disabled={!org}>
+            <option value="">Every branch</option>
+            {branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </Select>
+        </Field>
         <Field label="Colour" error={e.color?.message}>
           <div className="flex gap-2"><input type="color" className="h-9 w-12 rounded border" {...form.register("color")} /><Input {...form.register("color")} /></div>
         </Field>
@@ -89,7 +107,7 @@ export function SeatCategoriesPage() {
     <>
       <PageHeader
         title="Seat categories"
-        description="System categories are shared by every organization. Add your own for custom seat types."
+        description="System categories are shared by every organization. Add your own seat types at any time, for every branch or just one, then give seats a category from the Seats page."
         crumbs={[{ label: "Admin", to: "/admin" }, { label: "Seat categories" }]}
         actions={canOrgWide(user, "spaces.manage") ? <Button onClick={() => setEditing(null)}><Plus /> New category</Button> : null}
       />
@@ -108,6 +126,8 @@ export function SeatCategoriesPage() {
           { key: "name", header: "Category", sortKey: "name", cell: (c) => <span className="flex items-center gap-2 font-medium"><span className="h-3 w-3 rounded-sm" style={{ background: c.color }} />{c.name}</span> },
           { key: "code", header: "Code", cell: (c) => <code className="text-xs">{c.code}</code> },
           { key: "premium", header: "Type", cell: (c) => (c.is_premium ? <Badge>Premium</Badge> : "Standard") },
+          { key: "branch", header: "Branch", cell: (c) => c.branch_name ?? (c.organization ? "Every branch" : "—") },
+          { key: "seats", header: "Seats", cell: (c) => c.seat_count ?? 0 },
           { key: "owner", header: "Owner", cell: (c) => (c.organization ? "Organization" : <span className="inline-flex items-center gap-1 text-muted-foreground"><Lock className="h-3 w-3" /> System</span>) },
         ]}
         rowActions={(c) =>

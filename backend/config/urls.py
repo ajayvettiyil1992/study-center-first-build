@@ -9,7 +9,7 @@ from apps.accounts import views as accounts
 from apps.analytics.api import OverviewView, ReportView
 from apps.attendance import api as attendance
 from apps.audit.api import AuditLogViewSet
-from apps.availability.api import MaintenanceBlockViewSet, RoomAvailabilityView
+from apps.availability.api import MaintenanceBlockViewSet, RoomAvailabilityView, RoomBookingOptionsView
 from apps.billing import api as billing
 from apps.bookings import api as bookings
 from apps.branches.api import BranchViewSet, PublicBranchViewSet
@@ -100,6 +100,8 @@ api_v1 = [
     path("admin/overview/", OverviewView.as_view(), name="admin-overview"),
     path("reports/<slug:name>/", ReportView.as_view(), name="report"),
     path("availability/rooms/<uuid:room_id>/", RoomAvailabilityView.as_view(), name="room-availability"),
+    path("availability/rooms/<uuid:room_id>/booking-options/", RoomBookingOptionsView.as_view(),
+         name="room-booking-options"),
     path("quotes/", bookings.QuoteView.as_view(), name="quote"),
     path("payments/config/", payments.PaymentConfigView.as_view(), name="payment-config"),
     path("payments/orders/", payments.CreateOrderView.as_view(), name="payment-orders"),

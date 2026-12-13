@@ -144,6 +144,7 @@ def rule_for(seat, unit: str, rules: list[PricingRule]) -> PricingRule | None:
         r for r in rules
         if r.space_kind == kind
         and (r.branch_id in (None, seat.branch_id))
+        and (r.floor_id in (None, seat.floor_id))
         and (r.room_id in (None, seat.room_id))
         and (r.seat_category_id in (None, seat.category_id))
         and (not r.tier or r.tier == seat.tier)

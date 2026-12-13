@@ -18,17 +18,19 @@ import { useAuth } from "@/stores/auth";
 import { LazyRoom3D, supportsWebGL } from "@/three/LazyRoom3D";
 import type { SeatStatus } from "@/three/scene";
 import type { PublicBranch } from "@/types/api";
-import type { Booking, DurationUnit, Quote, RoomAvailability } from "@/types/domain";
+import type { Booking, BookingUnit, Quote, RoomAvailability } from "@/types/domain";
 import { cn } from "@/utils/cn";
 import { formatMoney, formatRange, todayIn, zonedIso } from "@/utils/format";
+import { MONTHS_IN, UNIT_LABEL, UNIT_MAX, UNIT_QTY, unitNoun } from "@/utils/units";
 
-type Unit = Exclude<DurationUnit, "custom">;
-const UNITS: { value: Unit; label: string; qty: string }[] = [
-  { value: "hour", label: "By the hour", qty: "Hours" },
-  { value: "day", label: "Day pass", qty: "Days" },
-  { value: "week", label: "Weekly", qty: "Weeks" },
-  { value: "month", label: "Monthly", qty: "Months" },
-];
+type Unit = BookingUnit;
+
+/** What the room's floor takes, with the lowest price per unit (GET availability/rooms/{id}/booking-options/). */
+interface BookingOptions {
+  floor: { id: string; name: string };
+  offered_units: Unit[];
+  options: { unit: Unit; label: string; from_price: string; currency: string }[];
+}
 
 function addMonthsDate(date: string, months: number): string {
   const [y, m, d] = date.split("-").map(Number);
@@ -50,7 +52,7 @@ export function periodFor(unit: Unit, date: string, time: string, quantity: numb
     const start = zonedIso(date, time, tz);
     return { start, end: new Date(new Date(start).getTime() + quantity * 3_600_000).toISOString() };
   }
-  const endDate = unit === "day" ? addDaysDate(date, quantity) : unit === "week" ? addDaysDate(date, 7 * quantity) : addMonthsDate(date, quantity);
+  const endDate = unit === "day" ? addDaysDate(date, quantity) : unit === "week" ? addDaysDate(date, 7 * quantity) : addMonthsDate(date, MONTHS_IN[unit] * quantity);
   return { start: zonedIso(date, "00:00", tz), end: zonedIso(endDate, "00:00", tz) };
 }
 
@@ -83,8 +85,20 @@ export function RoomBookingPage() {
     queryFn: () => api.get<{ room: { name: string; number: string; length: string; width: string; unit: string }; document: LayoutDocument; version_number: number }>(`/public/room-layouts/${roomId}/`),
     retry: false,
   });
+  const options = useQuery({
+    queryKey: ["booking-options", roomId, viewer],
+    queryFn: () => api.get<BookingOptions>(`/availability/rooms/${roomId}/booking-options/`),
+    retry: false,
+  });
   const tz = branch.data?.timezone ?? "Asia/Kolkata";
   const [unit, setUnit] = React.useState<Unit>("hour");
+  const offered = options.data?.options ?? [];
+  // Start on a type the floor takes: hourly when it can, else the first one offered.
+  React.useEffect(() => {
+    if (!offered.length || offered.some((o) => o.unit === unit)) return;
+    setUnit(offered[0].unit);
+    setQuantity(offered[0].unit === "hour" ? 2 : 1);
+  }, [offered, unit]);
   const initial = React.useMemo(() => nextSlot(tz), [tz]);
   const [date, setDate] = React.useState<string>("");
   const [time, setTime] = React.useState<string>("");
@@ -207,7 +221,6 @@ export function RoomBookingPage() {
   const seatStatus3d = Object.fromEntries((availability.data?.seats ?? []).map((s) => [s.layout_key, selected.includes(s.id) ? "selected" : STATUS_TO_3D[s.status] ?? "unavailable"])) as Record<string, SeatStatus>;
   const selectedSeats = selected.map((id) => seatsById.get(id)).filter(Boolean);
   const counts = availability.data?.counts ?? {};
-  const unitMeta = UNITS.find((u) => u.value === unit)!;
   const hours = branch.data.operating_hours ?? [];
 
   const bookLabel = status !== "authenticated" ? "Sign in to book" : quote.data && Number(quote.data.total) === 0 ? "Book now" : quote.data ? `Book & pay ${formatMoney(quote.data.total, quote.data.currency)}` : "Book";
@@ -226,7 +239,7 @@ export function RoomBookingPage() {
           <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="text-3xl font-medium tracking-headline sm:text-4xl">{room.name}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">{parking ? "Area" : "Room"} {room.number} · {room.seat_count} {noun}s · times shown in {tz}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{options.data ? `${options.data.floor.name} · ` : ""}{parking ? "Area" : "Room"} {room.number} · {room.seat_count} {noun}s · times shown in {tz}</p>
             </div>
             <span className={cn("inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium",
               live === "live" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-border bg-muted text-muted-foreground")}>
@@ -242,15 +255,22 @@ export function RoomBookingPage() {
         <Card className="h-fit">
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary"><CalendarClock className="h-4 w-4" /></span> When</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="radiogroup" aria-label="Booking type">
-              {UNITS.map((u) => (
-                <button key={u.value} type="button" role="radio" aria-checked={unit === u.value}
-                  onClick={() => { setUnit(u.value); setQuantity(u.value === "hour" ? 2 : 1); }}
-                  className={cn("rounded-full px-3 py-2 text-xs font-medium transition-colors", unit === u.value ? "bg-card text-primary shadow-tier1" : "text-muted-foreground hover:text-foreground")}>
-                  {u.label}
-                </button>
-              ))}
-            </div>
+            {options.isLoading ? <Skeleton className="h-24 rounded-2xl" /> : options.data && !offered.length ? (
+              <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="no-booking-types">
+                {options.data.floor.name} is not taking bookings yet: no booking type has a price.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="radiogroup" aria-label="Booking type" data-testid="booking-types">
+                {offered.map((o) => (
+                  <button key={o.unit} type="button" role="radio" aria-checked={unit === o.unit}
+                    onClick={() => { setUnit(o.unit); setQuantity(o.unit === "hour" ? 2 : 1); }}
+                    className={cn("flex flex-col items-center rounded-2xl px-3 py-2 text-xs font-medium leading-tight transition-colors", unit === o.unit ? "bg-card text-primary shadow-tier1" : "text-muted-foreground hover:text-foreground")}>
+                    {UNIT_LABEL[o.unit]}
+                    <span className="mt-0.5 text-[11px] font-normal opacity-80">from {formatMoney(o.from_price, o.currency)}/{unitNoun(o.unit)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <Field label={unit === "hour" ? "Date" : "Start date"} htmlFor="b-date">
               <Input id="b-date" type="date" value={date} min={todayIn(tz)} onChange={(e) => setDate(e.target.value)} />
             </Field>
@@ -260,8 +280,8 @@ export function RoomBookingPage() {
                   <Input id="b-time" type="time" step={1800} value={time} onChange={(e) => setTime(e.target.value)} />
                 </Field>
               ) : null}
-              <Field label={unitMeta.qty} htmlFor="b-qty">
-                <Input id="b-qty" type="number" min={1} max={unit === "hour" ? 16 : 12} value={quantity} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))} />
+              <Field label={UNIT_QTY[unit]} htmlFor="b-qty">
+                <Input id="b-qty" type="number" min={1} max={UNIT_MAX[unit]} value={quantity} onChange={(e) => setQuantity(Math.min(UNIT_MAX[unit], Math.max(1, Number(e.target.value) || 1)))} />
               </Field>
             </div>
             {unit === "hour" ? (

@@ -28,7 +28,7 @@ from apps.spaces.models import Room, Seat
 
 from . import services
 from .models import Booking, BookingItem
-from .policy import UNITS, policy_for, refund_percent_for_cancellation
+from .policy import PERIOD_UNITS, UNITS, policy_for, refund_percent_for_cancellation
 
 
 def error_response(exc: services.BookingError) -> Response:
@@ -126,7 +126,7 @@ class BookingSerializer(serializers.ModelSerializer):
                                             if confirmed else 0),
             "can_extend": confirmed and obj.ends_at > now and not obj.recurrence,
             "can_renew": obj.status in (Booking.Status.CONFIRMED, Booking.Status.COMPLETED)
-            and obj.duration_unit in ("day", "week", "month"),
+            and obj.duration_unit in PERIOD_UNITS,
         }
 
 

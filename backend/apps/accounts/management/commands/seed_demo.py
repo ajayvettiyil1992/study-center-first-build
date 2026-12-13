@@ -96,6 +96,7 @@ class Command(BaseCommand):
             ("[DEMO] Hourly", "hour", "40", None), ("[DEMO] Premium hourly", "hour", "70", premium),
             ("[DEMO] Day pass", "day", "250", None), ("[DEMO] Premium day pass", "day", "400", premium),
             ("[DEMO] Weekly", "week", "1500", None), ("[DEMO] Monthly", "month", "5000", None),
+            ("[DEMO] Quarterly", "quarter", "14000", None), ("[DEMO] Half-yearly", "halfyear", "27000", None),
         ]
         for name, unit, price, category in rules:
             PricingRule.objects.get_or_create(organization=org, name=name, defaults={

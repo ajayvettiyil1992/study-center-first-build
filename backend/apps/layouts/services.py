@@ -100,12 +100,15 @@ def get_or_create_layout(room: Room) -> Layout:
         return Layout.objects.get(room=room)
 
 
-def category_lookup(organization_id) -> dict[str, SeatCategory]:
-    """code → category; organization categories override system ones with the same code."""
+def category_lookup(organization_id, branch_id=None) -> dict[str, SeatCategory]:
+    """code → category; organization categories override system ones with the same code.
+
+    With a branch, categories that belong to another branch are left out."""
+    qs = SeatCategory.objects.filter(Q(organization__isnull=True) | Q(organization_id=organization_id))
+    if branch_id is not None:
+        qs = qs.filter(Q(branch__isnull=True) | Q(branch_id=branch_id))
     cats = {}
-    for cat in SeatCategory.objects.filter(Q(organization__isnull=True) | Q(organization_id=organization_id)).order_by(
-        "-organization_id"
-    ):
+    for cat in qs.order_by("-organization_id"):
         if cat.organization_id is None:
             cats.setdefault(cat.code, cat)
         else:
@@ -117,7 +120,7 @@ def validate_layout_document(layout: Layout, document: dict | None = None) -> Va
     room = layout.room
     return validate_for_publish(
         document if document is not None else layout.draft_document,
-        category_codes=set(category_lookup(room.branch.organization_id)),
+        category_codes=set(category_lookup(room.branch.organization_id, room.branch_id)),
         zone_codes=set(room.zones.values_list("code", flat=True)),
         capacity=room.capacity,
     )
@@ -178,7 +181,7 @@ def publish(layout: Layout, user, notes: str = "") -> tuple[LayoutVersion, dict]
     if not report.valid:
         raise LayoutValidationError(report)
 
-    categories = category_lookup(room.branch.organization_id)
+    categories = category_lookup(room.branch.organization_id, room.branch_id)
     zones = {z.code: z for z in room.zones.all()}
     seat_objs = {o["id"]: o for o in doc["objects"] if is_bookable(o)}
     live = list(Seat.objects.select_for_update().filter(room=room))

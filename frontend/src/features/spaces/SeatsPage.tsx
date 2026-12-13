@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Grid3x3, Pencil, Plug, Plus, Trash2 } from "lucide-react";
+import { Grid3x3, Pencil, Plug, Plus, Tags, Trash2 } from "lucide-react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { Link, useSearchParams } from "react-router-dom";
@@ -18,6 +18,7 @@ import { can, useAuth } from "@/stores/auth";
 import type { Room, Seat, SeatCategory, StudyZone } from "@/types/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { previewGrid, type Scheme } from "./numbering";
+import { RelabelSeatsDialog } from "./RelabelSeatsDialog";
 
 const seatSchema = z.object({
   room: z.string().uuid("Select a room"),
@@ -55,6 +56,10 @@ function SeatForm({ initial, roomId, onDone }: { initial?: Seat; roomId?: string
   });
   const room = form.watch("room");
   const zones = useOptions<StudyZone>("zones", { room }, !!room);
+  // Categories this room's branch can use: organisation-wide ones and the branch's own.
+  const roomBranch = rooms.data?.find((r) => r.id === room)?.branch;
+  const branchCats = useOptions<SeatCategory>("seat-categories", { for_branch: roomBranch }, !!roomBranch);
+  const catChoices = roomBranch ? branchCats.data : categories.data;
   const e = form.formState.errors;
   const submit = form.handleSubmit(async ({ room: r, zone, ...rest }) => {
     try {
@@ -85,7 +90,7 @@ function SeatForm({ initial, roomId, onDone }: { initial?: Seat; roomId?: string
         <Field label="Category" error={e.category?.message}>
           <Select {...form.register("category")}>
             <option value="">Select…</option>
-            {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {catChoices?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
         </Field>
         <Field label="Study zone" error={e.zone?.message}>
@@ -244,8 +249,10 @@ export function SeatsPage() {
   const [editing, setEditing] = React.useState<Seat | null | undefined>(undefined);
   const [bulk, setBulk] = React.useState(false);
   const [deleting, setDeleting] = React.useState<Seat | null>(null);
+  const [relabel, setRelabel] = React.useState(false);
   const room = rooms.data?.find((r) => r.id === t.filters.room);
   const manage = can(user, "spaces.manage") && !room?.has_layout;
+  const canRelabel = !!room && can(user, "spaces.manage", { branchId: room.branch });
 
   return (
     <>
@@ -253,16 +260,17 @@ export function SeatsPage() {
         title="Seats"
         description={room ? `${room.branch_name} · Room ${room.number} ${room.name}` : "Individual bookable seats across your rooms."}
         crumbs={[{ label: "Admin", to: "/admin" }, { label: "Rooms", to: "/admin/rooms" }, { label: "Seats" }]}
-        actions={manage ? (
+        actions={manage || canRelabel ? (
           <>
-            <Button variant="outline" onClick={() => setBulk(true)}><Grid3x3 /> Generate grid</Button>
-            <Button onClick={() => setEditing(null)}><Plus /> New seat</Button>
+            {canRelabel ? <Button variant="outline" onClick={() => setRelabel(true)}><Tags /> Rename & categories</Button> : null}
+            {manage ? <Button variant="outline" onClick={() => setBulk(true)}><Grid3x3 /> Generate grid</Button> : null}
+            {manage ? <Button onClick={() => setEditing(null)}><Plus /> New seat</Button> : null}
           </>
         ) : null}
       />
       {room?.has_layout ? (
         <div className="mb-4 flex flex-col gap-2 rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 sm:flex-row sm:items-center sm:justify-between">
-          <span>This room's seats are managed by the floor designer. Add, move or renumber seats there; maintenance and notes can still be edited here.</span>
+          <span>This room's seats are drawn in the floor designer: add or move seats there. Seat names, categories, maintenance and notes can be changed here, and the design is updated to match.</span>
           <Button size="sm" variant="outline" asChild><Link to={`/admin/designer/${room.id}`}>Open floor designer</Link></Button>
         </div>
       ) : null}
@@ -319,6 +327,7 @@ export function SeatsPage() {
           {editing !== undefined ? <SeatForm initial={editing ?? undefined} roomId={t.filters.room} onDone={() => setEditing(undefined)} /> : null}
         </DialogContent>
       </Dialog>
+      <RelabelSeatsDialog room={room} open={relabel} onOpenChange={setRelabel} />
       <Dialog open={bulk} onOpenChange={setBulk}>
         <DialogContent size="lg">
           <DialogHeader>

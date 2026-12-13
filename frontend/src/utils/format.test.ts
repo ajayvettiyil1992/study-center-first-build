@@ -23,6 +23,8 @@ describe("periodFor (mirrors the server's schedule)", () => {
     expect(periodFor("day", "2027-01-05", "", 2, "Asia/Kolkata")).toEqual({ start: "2027-01-04T18:30:00.000Z", end: "2027-01-06T18:30:00.000Z" });
     expect(periodFor("week", "2027-01-05", "", 1, "UTC").end).toBe("2027-01-12T00:00:00.000Z");
     expect(periodFor("month", "2027-01-31", "", 1, "UTC").end).toBe("2027-02-28T00:00:00.000Z");
+    expect(periodFor("quarter", "2027-01-31", "", 1, "UTC").end).toBe("2027-04-30T00:00:00.000Z");
+    expect(periodFor("halfyear", "2027-01-15", "", 2, "UTC").end).toBe("2028-01-15T00:00:00.000Z");
   });
 });
 

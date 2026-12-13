@@ -8,14 +8,15 @@ from .models import PricingRule, PromoCode, SpaceKind
 class PricingRuleSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", default=None, read_only=True)
     room_label = serializers.SerializerMethodField()
+    floor_name = serializers.CharField(source="floor.name", default=None, read_only=True)
     seat_category_name = serializers.CharField(source="seat_category.name", default=None, read_only=True)
 
-    scoped_related = {"organization": "pricing.manage", "branch": "pricing.manage", "room": "pricing.manage",
+    scoped_related = {"organization": "pricing.manage", "branch": "pricing.manage", "floor": "pricing.manage", "room": "pricing.manage",
                       "seat_category": "spaces.view"}
 
     class Meta:
         model = PricingRule
-        fields = ["id", "organization", "branch", "branch_name", "room", "room_label", "seat_category",
+        fields = ["id", "organization", "branch", "branch_name", "floor", "floor_name", "room", "room_label", "seat_category",
                   "seat_category_name", "space_kind", "tier", "name", "duration_unit", "price", "currency", "tax_percent",
                   "priority", "is_active", "valid_from", "valid_until", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
@@ -26,8 +27,17 @@ class PricingRuleSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerialize
     def validate(self, attrs):
         get = lambda k: attrs.get(k, getattr(self.instance, k, None))  # noqa: E731
         org, branch, room, category = get("organization"), get("branch"), get("room"), get("seat_category")
+        floor = get("floor")
         if branch and branch.organization_id != org.id:
             raise serializers.ValidationError({"branch": ["Branch belongs to another organization."]})
+        if floor:
+            if floor.branch.organization_id != org.id:
+                raise serializers.ValidationError({"floor": ["Floor belongs to another organization."]})
+            if branch and floor.branch_id != branch.id:
+                raise serializers.ValidationError({"floor": ["Floor is not in the selected branch."]})
+            if room and room.floor_id != floor.id:
+                raise serializers.ValidationError({"room": ["Room is not on the selected floor."]})
+            attrs["branch"] = branch = floor.branch  # a floor pins its branch, like a room
         if room:
             if room.branch.organization_id != org.id:
                 raise serializers.ValidationError({"room": ["Room belongs to another organization."]})
@@ -65,11 +75,11 @@ class PricingRuleSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerialize
 
 
 class PricingRuleViewSet(ScopedModelViewSet):
-    queryset = PricingRule.objects.select_related("branch", "room", "seat_category", "organization")
+    queryset = PricingRule.objects.select_related("branch", "floor", "room", "seat_category", "organization")
     serializer_class = PricingRuleSerializer
     view_permission = "pricing.manage"
     manage_permission = "pricing.manage"
-    filterset_fields = ["organization", "branch", "room", "duration_unit", "is_active", "seat_category", "space_kind"]
+    filterset_fields = ["organization", "branch", "floor", "room", "duration_unit", "is_active", "seat_category", "space_kind"]
     search_fields = ["name"]
     ordering_fields = ["name", "price", "priority", "created_at"]
 

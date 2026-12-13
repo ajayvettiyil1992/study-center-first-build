@@ -25,7 +25,7 @@ export function RoomDesignerPage() {
   const query = useQuery({ queryKey: ["layout", roomId], queryFn: () => layoutApi.get(roomId), refetchOnWindowFocus: false, staleTime: Infinity });
   const [payload, setPayload] = React.useState<LayoutPayload | null>(null);
   const revision = React.useRef(0);
-  const categories = useCategoriesFor(payload?.room.organization);
+  const categories = useCategoriesFor(payload?.room.organization, payload?.room.branch);
   const zones = useZones(roomId);
   const [highlight, setHighlight] = React.useState<Set<string>>();
   const [dialog, setDialog] = React.useState<null | "validate" | "publish" | "history" | "save-template">(null);
@@ -340,7 +340,7 @@ function TemplatesPanel({ roomId, organizationId, branchId, revision, onApplied 
   roomId: string; organizationId: string; branchId: string; revision: React.MutableRefObject<number>; onApplied: (p: LayoutPayload) => void;
 }) {
   const templates = useTemplates();
-  const categories = useCategoriesFor(organizationId);
+  const categories = useCategoriesFor(organizationId, branchId);
   const colors = Object.fromEntries((categories.data ?? []).map((c) => [c.code, c.color]));
   const usable = (templates.data ?? []).filter((t) => (!t.organization || t.organization === organizationId) && (!t.branch || t.branch === branchId));
   const [busy, setBusy] = React.useState<string | null>(null);

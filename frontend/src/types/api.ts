@@ -96,6 +96,8 @@ export interface Floor {
   name: string;
   level: number;
   description: string;
+  /** Booking types this floor takes, in display order. */
+  booking_units: import("./domain").BookingUnit[];
   room_count: number;
   created_at: string;
 }
@@ -171,6 +173,10 @@ export interface Seat {
 export interface SeatCategory {
   id: UUID;
   organization: UUID | null;
+  /** Null: every branch of the organisation. */
+  branch?: UUID | null;
+  branch_name?: string | null;
+  seat_count?: number;
   code: string;
   name: string;
   description: string;

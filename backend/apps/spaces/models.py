@@ -76,6 +76,8 @@ class SeatCategory(OrgCatalogMixin, TimeStampedModel):
         blank=True,
         related_name="seat_categories",
     )
+    branch = models.ForeignKey("branches.Branch", on_delete=models.CASCADE, null=True, blank=True,
+                               related_name="seat_categories", help_text="Empty = every branch of the organization")
     code = models.SlugField(max_length=64)
     name = models.CharField(max_length=100)
     description = models.CharField(max_length=255, blank=True)
@@ -96,11 +98,21 @@ class SeatCategory(OrgCatalogMixin, TimeStampedModel):
         return self.name
 
 
+# Booking types a customer can pick, in display order (see apps.bookings.policy).
+BOOKING_UNITS = ("hour", "day", "week", "month", "quarter", "halfyear")
+
+
+def all_booking_units() -> list[str]:
+    return list(BOOKING_UNITS)
+
+
 class Floor(BranchScopedMixin, SoftDeleteModel):
     branch = models.ForeignKey("branches.Branch", on_delete=models.PROTECT, related_name="floors")
     name = models.CharField(max_length=100)
     level = models.SmallIntegerField(help_text="0 = ground, negative = basement")
     description = models.TextField(blank=True)
+    booking_units = models.JSONField(default=all_booking_units, blank=True,
+                                     help_text="Booking types this floor takes: hour, day, week, month, quarter, halfyear")
 
     class Meta:
         ordering = ["branch", "level"]
@@ -110,6 +122,11 @@ class Floor(BranchScopedMixin, SoftDeleteModel):
 
     def __str__(self) -> str:
         return f"{self.branch} · {self.name}"
+
+    @property
+    def offered_units(self) -> list[str]:
+        chosen = set(self.booking_units or [])
+        return [u for u in BOOKING_UNITS if u in chosen]
 
     def soft_delete_children(self, now) -> None:
         for room in self.rooms.all():

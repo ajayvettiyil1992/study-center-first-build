@@ -72,13 +72,16 @@ class FacilityViewSet(CatalogViewSetMixin, ScopedModelViewSet):
 
 
 class SeatCategorySerializer(ImmutableParentMixin, ScopedRelatedFieldsMixin, serializers.ModelSerializer):
-    scoped_related = {"organization": "spaces.manage"}
+    branch_name = serializers.CharField(source="branch.name", default=None, read_only=True)
+    seat_count = serializers.SerializerMethodField()
+    scoped_related = {"organization": "spaces.manage", "branch": "spaces.manage"}
     immutable_fields = ("organization",)
 
     class Meta:
         model = SeatCategory
         fields = [
-            "id", "organization", "code", "name", "description", "is_premium", "color", "sort_order", "created_at",
+            "id", "organization", "branch", "branch_name", "code", "name", "description", "is_premium", "color",
+            "sort_order", "seat_count", "created_at",
         ]
         read_only_fields = ["id", "created_at"]
         validators = []
@@ -99,7 +102,17 @@ class SeatCategorySerializer(ImmutableParentMixin, ScopedRelatedFieldsMixin, ser
             clash = clash.exclude(pk=self.instance.pk)
         if clash.exists():
             raise serializers.ValidationError({"code": ["A category with this code already exists."]})
+        branch = attrs.get("branch", getattr(self.instance, "branch", None))
+        if branch is not None:
+            if org is None or branch.organization_id != org.id:
+                raise serializers.ValidationError({"branch": ["The branch belongs to another organization."]})
+            if self.instance and self.instance.seats.filter(deleted_at__isnull=True).exclude(branch=branch).exists():
+                raise serializers.ValidationError({"branch": [
+                    "Seats in other branches use this category. Move them to another category first."]})
         return attrs
+
+    def get_seat_count(self, obj):
+        return obj.seats.filter(deleted_at__isnull=True).count()
 
 
 class SeatCategoryViewSet(CatalogViewSetMixin, ScopedModelViewSet):
@@ -107,9 +120,17 @@ class SeatCategoryViewSet(CatalogViewSetMixin, ScopedModelViewSet):
     serializer_class = SeatCategorySerializer
     view_permission = "spaces.view"
     manage_permission = "spaces.manage"
-    filterset_fields = ["organization", "is_premium"]
+    filterset_fields = ["organization", "branch", "is_premium"]
     search_fields = ["name", "code"]
     ordering_fields = ["sort_order", "name"]
+
+    def get_queryset(self):
+        qs = super().get_queryset().select_related("branch")
+        # ?for_branch=<id>: the categories a seat in that branch can use (organisation-wide ones and its own)
+        branch = self.request.query_params.get("for_branch")
+        if branch:
+            qs = qs.filter(Q(branch__isnull=True) | Q(branch_id=branch))
+        return qs
 
     def perform_destroy(self, instance):
         if instance.seats.filter(deleted_at__isnull=True).exists():
@@ -129,8 +150,18 @@ class FloorSerializer(ImmutableParentMixin, ScopedRelatedFieldsMixin, serializer
 
     class Meta:
         model = Floor
-        fields = ["id", "branch", "branch_name", "name", "level", "description", "room_count", "created_at"]
+        fields = ["id", "branch", "branch_name", "name", "level", "description", "booking_units", "room_count",
+                  "created_at"]
         read_only_fields = ["id", "created_at"]
+
+    def validate_booking_units(self, value):
+        from .models import BOOKING_UNITS
+
+        if not isinstance(value, list) or any(u not in BOOKING_UNITS for u in value):
+            raise serializers.ValidationError(f"Choose from: {', '.join(BOOKING_UNITS)}.")
+        if not value:
+            raise serializers.ValidationError("A floor needs at least one booking type.")
+        return [u for u in BOOKING_UNITS if u in value]
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -279,9 +310,9 @@ class SeatSerializer(ImmutableParentMixin, ScopedRelatedFieldsMixin, serializers
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
-    # Fields owned by the floor designer once a room has a layout.
-    DESIGNER_FIELDS = ("seat_number", "layout_key", "x", "y", "width", "height", "rotation", "category", "tier",
-                       "has_power_socket", "zone")
+    # Fields owned by the floor designer once a room has a layout. Names and categories are not among them:
+    # they can be changed here, and the layout is updated to match (see relabel.sync_layout).
+    DESIGNER_FIELDS = ("layout_key", "x", "y", "width", "height", "rotation", "tier", "has_power_socket", "zone")
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -295,7 +326,7 @@ class SeatSerializer(ImmutableParentMixin, ScopedRelatedFieldsMixin, serializers
                     {f: ["Edit this in the floor designer for this room."] for f in locked})
         org_id = room.branch.organization_id
         number = attrs.get("seat_number", getattr(self.instance, "seat_number", None))
-        clash = Seat.objects.filter(room=room, seat_number=number)
+        clash = Seat.objects.filter(room=room, seat_number__iexact=number)
         if self.instance:
             clash = clash.exclude(pk=self.instance.pk)
         if clash.exists():
@@ -313,6 +344,8 @@ class SeatSerializer(ImmutableParentMixin, ScopedRelatedFieldsMixin, serializers
         category = attrs.get("category", getattr(self.instance, "category", None))
         if category is not None and category.organization_id not in (None, org_id):
             raise serializers.ValidationError({"category": ["Category belongs to another organization."]})
+        if category is not None and category.branch_id not in (None, room.branch_id):
+            raise serializers.ValidationError({"category": [f"'{category.name}' is only for another branch."]})
         for facility in attrs.get("facilities", []):
             if facility.organization_id not in (None, org_id):
                 raise serializers.ValidationError({"facilities": ["Facility belongs to another organization."]})
@@ -345,7 +378,20 @@ class BulkGenerateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"zone": ["Zone belongs to a different room."]})
         if category.organization_id not in (None, room.branch.organization_id):
             raise serializers.ValidationError({"category": ["Category belongs to another organization."]})
+        if category.branch_id not in (None, room.branch_id):
+            raise serializers.ValidationError({"category": [f"'{category.name}' is only for another branch."]})
         return attrs
+
+
+class RelabelItemSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    seat_number = serializers.CharField(max_length=40, required=False)
+    category = serializers.PrimaryKeyRelatedField(queryset=SeatCategory.objects.all(), required=False)
+
+
+class RelabelSerializer(serializers.Serializer):
+    room = serializers.PrimaryKeyRelatedField(queryset=Room.objects.all())
+    seats = RelabelItemSerializer(many=True, allow_empty=False, max_length=1000)
 
 
 class SeatViewSet(ScopedModelViewSet):
@@ -361,6 +407,40 @@ class SeatViewSet(ScopedModelViewSet):
         if room_is_designed(instance.room):
             raise Conflict("This room is managed by the floor designer. Remove the seat there and publish.")
         super().perform_destroy(instance)
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            super().perform_update(serializer)
+            seat = serializer.instance
+            from .relabel import sync_layout
+
+            sync_layout(seat.room, [seat])
+
+    @extend_schema(request=RelabelSerializer, responses={200: SeatSerializer(many=True)})
+    @action(detail=False, methods=["post"], url_path="relabel")
+    def relabel(self, request):
+        """Rename seats and/or change their category, in one room, also when it is drawn in the designer."""
+        from .relabel import RelabelError, relabel_seats
+
+        s = RelabelSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        room: Room = s.validated_data["room"]
+        if not Room.objects.filter(pk=room.pk).filter(self.scope_filter_for("spaces.view")).exists():
+            from rest_framework.exceptions import NotFound
+
+            raise NotFound()
+        self.require(self.manage_permission, *room.get_scope_ids())
+        changes = [{"seat": i["id"], "seat_number": i.get("seat_number"), "category": i.get("category")}
+                   for i in s.validated_data["seats"]]
+        try:
+            seats = relabel_seats(room, changes)
+        except RelabelError as exc:
+            raise serializers.ValidationError({exc.field: [str(exc)]}) from exc
+        audit.record(request, "relabel_seats", room, {
+            "count": len(seats), "seats": [{"id": str(x.id), "seat_number": x.seat_number,
+                                            "category": x.category.code} for x in seats[:50]]})
+        updated = self.get_queryset().filter(pk__in=[x.pk for x in seats])
+        return Response(SeatSerializer(updated, many=True, context={"request": request}).data)
 
     @extend_schema(request=BulkGenerateSerializer, responses={201: SeatSerializer(many=True)})
     @action(detail=False, methods=["post"], url_path="bulk-generate")

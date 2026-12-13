@@ -120,10 +120,11 @@ export const layoutApi = {
 };
 
 /** Seat categories usable in an organization: system ones plus that organization's own. */
-export function useCategoriesFor(organizationId: string | undefined | null) {
+/** Categories a room can use: system ones and the organisation's, without those kept for another branch. */
+export function useCategoriesFor(organizationId: string | undefined | null, branchId?: string | null) {
   return useQuery({
-    queryKey: ["seat-categories", "for", organizationId],
-    queryFn: () => api.get<Paginated<SeatCategory>>("/seat-categories/", { page_size: 100, ordering: "sort_order" }),
+    queryKey: ["seat-categories", "for", organizationId, branchId ?? null],
+    queryFn: () => api.get<Paginated<SeatCategory>>("/seat-categories/", { page_size: 100, ordering: "sort_order", ...(branchId ? { for_branch: branchId } : {}) }),
     select: (d) => d.results.filter((c) => !c.organization || c.organization === organizationId),
     staleTime: 60_000,
   });

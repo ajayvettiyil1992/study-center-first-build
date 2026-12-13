@@ -15,7 +15,7 @@ import { useAuth } from "@/stores/auth";
 import type { Membership, MembershipPlan } from "@/types/domain";
 import { formatMoney, todayIn } from "@/utils/format";
 
-const PERIOD: Record<MembershipPlan["duration_unit"], string> = { day: "day", week: "week", month: "month" };
+const PERIOD: Record<MembershipPlan["duration_unit"], string> = { day: "day", week: "week", month: "month", quarter: "quarter", halfyear: "half year" };
 
 function perks(p: MembershipPlan): string[] {
   const out = [p.seat_mode === "assigned" ? "Your own reserved seat for the whole period" : "Book any free seat by the hour at no charge"];

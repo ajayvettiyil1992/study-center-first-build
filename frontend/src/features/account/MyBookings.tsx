@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarPlus, CreditCard, FileText, LifeBuoy, Loader2, RefreshCw, Timer, XCircle } from "lucide-react";
 import * as React from "react";
+import { unitNoun } from "@/utils/units";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/data-table";
@@ -196,7 +197,7 @@ export function BookingDetailPage() {
           <Card>
             <CardContent className="space-y-2 p-4">
               {b.actions.can_extend ? <Button className="w-full" variant="outline" disabled={busy} onClick={() => setExtendOpen(true)}><CalendarPlus /> Extend</Button> : null}
-              {b.actions.can_renew ? <Button className="w-full" variant="outline" disabled={busy} onClick={() => child("renew", {})}><RefreshCw /> Renew for another {b.quantity} {b.duration_unit}{b.quantity > 1 ? "s" : ""}</Button> : null}
+              {b.actions.can_renew ? <Button className="w-full" variant="outline" disabled={busy} onClick={() => child("renew", {})}><RefreshCw /> Renew for another {b.quantity} {unitNoun(b.duration_unit, b.quantity)}</Button> : null}
               {b.actions.can_cancel ? <Button className="w-full" variant="outline" disabled={busy} onClick={() => setCancelOpen(true)}><XCircle /> Cancel booking</Button> : null}
               {payments.data?.results.filter((p) => p.invoice).map((p) => (
                 <Button key={p.id} className="w-full" variant="ghost" onClick={() => downloadFile(`/invoices/${p.invoice!.id}/pdf/`, `${p.invoice!.number}.pdf`, { download: 1 }).catch(() => toast.error("Could not download the invoice"))}>
@@ -228,10 +229,10 @@ function ExtendDialog({ open, onOpenChange, unit, busy, onConfirm }: { open: boo
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm">
         <DialogHeader><DialogTitle>Extend booking</DialogTitle></DialogHeader>
-        <label className="text-sm">Add {unit}s directly after the current end, on the same seats:
+        <label className="text-sm">Add {unitNoun(unit, 2)} directly after the current end, on the same seats:
           <Input type="number" min={1} max={unit === "hour" ? 12 : 12} value={n} onChange={(e) => setN(Math.max(1, Number(e.target.value) || 1))} className="mt-1" />
         </label>
-        <DialogFooter><Button onClick={() => onConfirm(n)} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : null} Extend by {n} {unit}{n > 1 ? "s" : ""}</Button></DialogFooter>
+        <DialogFooter><Button onClick={() => onConfirm(n)} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : null} Extend by {n} {unitNoun(unit, n)}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

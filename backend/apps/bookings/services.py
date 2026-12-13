@@ -26,7 +26,8 @@ import re
 from apps.spaces.models import PARKING_CATEGORY_CODES, Room, Seat
 
 from .models import Booking, BookingItem, BookingStatusHistory
-from .policy import Schedule, ScheduleError, build_schedule, policy_for, refund_percent_for_cancellation
+from .policy import (PERIOD_UNITS, UNIT_LABELS, Schedule, ScheduleError, build_schedule, policy_for,
+                     refund_percent_for_cancellation)
 
 Status = Booking.Status
 
@@ -111,8 +112,20 @@ def quote_lines(seats: list[Seat], schedule: Schedule) -> list[pricing.QuoteLine
     ]
 
 
+def check_floor_units(seats: list[Seat], unit: str) -> None:
+    """Each floor offers some booking types (hourly, monthly, ...); a custom range counts as hourly."""
+    wanted = "hour" if unit == "custom" else unit
+    for s in seats:
+        offered = s.floor.offered_units
+        if wanted not in offered:
+            names = ", ".join(UNIT_LABELS[u].lower() for u in offered) or "nothing"
+            raise BookingError(f"{s.floor.name} does not take {UNIT_LABELS[wanted].lower()} bookings "
+                               f"(it offers {names}).", "duration_unit")
+
+
 def build_quote(*, customer, seats: list[Seat], schedule: Schedule, branch: Branch, promo_code: str | None = None):
     _validate_seats(seats, branch)
+    check_floor_units(seats, schedule.unit)
     try:
         return pricing.quote(quote_lines(seats, schedule), organization_id=branch.organization_id,
                              branch_id=branch.id, user=customer, promo_code=promo_code or None)
@@ -285,8 +298,9 @@ def renew_booking(booking: Booking, *, actor, promo_code: str | None = None) -> 
     """Book the same seats for another period of the same length (day, week or month passes)."""
     if booking.status not in (Status.CONFIRMED, Status.COMPLETED):
         raise BookingStateError("Only confirmed or completed bookings can be renewed.")
-    if booking.duration_unit not in ("day", "week", "month"):
-        raise BookingStateError("Only day, week and month passes can be renewed. Book hourly time again instead.")
+    if booking.duration_unit not in PERIOD_UNITS:
+        raise BookingStateError("Only daily, weekly, monthly, quarterly and half-yearly passes can be renewed. "
+                                "Book hourly time again instead.")
     start = max(booking.ends_at, timezone.now())
     schedule = make_schedule(booking.branch, {"start": start, "duration_unit": booking.duration_unit,
                                               "quantity": booking.quantity})

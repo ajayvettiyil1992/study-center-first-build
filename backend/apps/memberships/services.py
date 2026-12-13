@@ -45,7 +45,8 @@ def period_for(plan: MembershipPlan, branch: Branch, start: datetime) -> tuple[d
     first = start.astimezone(tz).date() if timezone.is_aware(start) else start.date()
     n = plan.duration_count
     last = {"day": lambda: first + timedelta(days=n), "week": lambda: first + timedelta(weeks=n),
-            "month": lambda: add_months(first, n)}[plan.duration_unit]()
+            "month": lambda: add_months(first, n), "quarter": lambda: add_months(first, 3 * n),
+            "halfyear": lambda: add_months(first, 6 * n)}[plan.duration_unit]()
     return local_midnight(first, tz), local_midnight(last, tz)
 
 
