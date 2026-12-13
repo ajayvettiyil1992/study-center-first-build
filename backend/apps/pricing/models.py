@@ -95,6 +95,10 @@ class PromoCode(TimeStampedModel):
         PERCENT = "percent", "Percentage"
         FIXED = "fixed", "Fixed amount"
 
+    class Audience(models.TextChoices):
+        EVERYONE = "everyone", "Everyone"
+        SELECTED = "selected", "Selected customers"
+
     organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE,
                                      related_name="promo_codes")
     branch = models.ForeignKey("branches.Branch", on_delete=models.CASCADE, null=True, blank=True,
@@ -110,6 +114,18 @@ class PromoCode(TimeStampedModel):
     max_redemptions = models.PositiveIntegerField(null=True, blank=True)
     per_user_limit = models.PositiveIntegerField(null=True, blank=True, default=1)
     is_active = models.BooleanField(default=True)
+    # Voucher settings. A code for "selected" customers works only for them: anyone on its list (matched by
+    # email, so people who sign up later count too) or anyone matching one of its segments.
+    audience = models.CharField(max_length=10, choices=Audience.choices, default=Audience.EVERYONE)
+    show_at_checkout = models.BooleanField(default=False,
+                                           help_text="Offer it to eligible customers at checkout, no typing needed.")
+    valid_days = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1)],
+                                             help_text="Valid for this many days from valid_from.")
+    segment_plans = models.ManyToManyField("memberships.MembershipPlan", blank=True, related_name="promo_codes",
+                                           help_text="Customers with an active membership on one of these plans.")
+    segment_min_bookings = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1)],
+                                                       help_text="Customers with at least this many bookings here.")
+    segment_new_customers = models.BooleanField(default=False, help_text="Customers with no booking here yet.")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="+")
 
@@ -133,4 +149,30 @@ class PromoCode(TimeStampedModel):
 
     def save(self, *args, **kwargs):
         self.code = self.code.strip().upper()
+        if self.valid_days:
+            from datetime import timedelta
+
+            from django.utils import timezone
+
+            self.valid_from = self.valid_from or timezone.now()
+            self.valid_until = self.valid_from + timedelta(days=self.valid_days)
+        super().save(*args, **kwargs)
+
+
+class PromoRecipient(TimeStampedModel):
+    """A customer a "selected" voucher is meant for, by email (case-insensitive)."""
+
+    promo = models.ForeignKey(PromoCode, on_delete=models.CASCADE, related_name="recipients")
+    email = models.EmailField()
+    name = models.CharField(max_length=150, blank=True)
+
+    class Meta:
+        ordering = ["email"]
+        constraints = [models.UniqueConstraint(fields=["promo", "email"], name="promo_recipient_unique")]
+
+    def __str__(self) -> str:
+        return f"{self.promo.code} → {self.email}"
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()
         super().save(*args, **kwargs)

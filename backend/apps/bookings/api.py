@@ -317,8 +317,13 @@ class QuoteView(APIView):
         except services.BookingError as exc:
             return error_response(exc)
         body = q.as_dict()
+        from apps.pricing import services as pricing
+
         body.update({"starts_at": schedule.starts_at, "ends_at": schedule.ends_at,
-                     "hold_minutes": policy_for(branch)["hold_minutes"]})
+                     "hold_minutes": policy_for(branch)["hold_minutes"],
+                     "vouchers": pricing.available_vouchers(organization_id=branch.organization_id,
+                                                            branch_id=branch.id, user=customer,
+                                                            subtotal=q.subtotal)})
         return Response(body)
 
 

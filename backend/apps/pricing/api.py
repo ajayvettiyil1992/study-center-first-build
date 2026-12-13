@@ -1,8 +1,22 @@
-from rest_framework import serializers
+import csv
+import io
 
+from django.db.models import Count
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
+from rest_framework import serializers, status
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.response import Response
+
+from apps.audit import services as audit
 from apps.core.viewsets import ScopedModelViewSet, ScopedRelatedFieldsMixin
+from apps.memberships.models import MembershipPlan
 
-from .models import PricingRule, PromoCode, SpaceKind
+from . import services
+from .models import PricingRule, PromoCode, PromoRecipient, SpaceKind
 
 
 class PricingRuleSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerializer):
@@ -92,14 +106,20 @@ class PricingRuleViewSet(ScopedModelViewSet):
 class PromoCodeSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", default=None, read_only=True)
     times_redeemed = serializers.SerializerMethodField()
+    recipient_count = serializers.IntegerField(read_only=True, default=0)
+    segment_plans = serializers.PrimaryKeyRelatedField(many=True, required=False,
+                                                       queryset=MembershipPlan.objects.all())
+    segment_plan_names = serializers.SerializerMethodField()
 
     scoped_related = {"organization": "pricing.manage", "branch": "pricing.manage"}
 
     class Meta:
         model = PromoCode
         fields = ["id", "organization", "branch", "branch_name", "code", "description", "discount_type", "value",
-                  "max_discount", "min_subtotal", "valid_from", "valid_until", "max_redemptions", "per_user_limit",
-                  "is_active", "times_redeemed", "created_at"]
+                  "max_discount", "min_subtotal", "valid_from", "valid_until", "valid_days", "max_redemptions",
+                  "per_user_limit", "is_active", "audience", "show_at_checkout", "segment_plans",
+                  "segment_plan_names", "segment_min_bookings", "segment_new_customers", "recipient_count",
+                  "times_redeemed", "created_at"]
         read_only_fields = ["id", "created_at"]
         validators = []
 
@@ -107,6 +127,9 @@ class PromoCodeSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerializer)
         from apps.pricing.services import _redemption_counters
 
         return sum(counter(obj, None)[0] for counter in _redemption_counters)
+
+    def get_segment_plan_names(self, obj):
+        return [p.name for p in obj.segment_plans.all()]
 
     def validate(self, attrs):
         get = lambda k: attrs.get(k, getattr(self.instance, k, None))  # noqa: E731
@@ -124,15 +147,28 @@ class PromoCodeSerializer(ScopedRelatedFieldsMixin, serializers.ModelSerializer)
             raise serializers.ValidationError({"code": ["This code already exists."]})
         if get("discount_type") == PromoCode.DiscountType.PERCENT and get("value") and get("value") > 100:
             raise serializers.ValidationError({"value": ["A percentage cannot exceed 100."]})
+        if any(p.organization_id != org.id for p in attrs.get("segment_plans", [])):
+            raise serializers.ValidationError({"segment_plans": ["That plan belongs to another organization."]})
+        if "valid_days" in attrs and not attrs["valid_days"] and self.instance and self.instance.valid_days:
+            attrs.setdefault("valid_until", None)  # switching from "N days" back to open-ended or dates
         vf, vu = get("valid_from"), get("valid_until")
-        if vf and vu and vu <= vf:
+        if not get("valid_days") and vf and vu and vu <= vf:
             raise serializers.ValidationError({"valid_until": ["Must be after the start."]})
         return attrs
 
 
+class RecipientSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PromoRecipient
+        fields = ["id", "email", "name", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+
 class PromoCodeViewSet(ScopedModelViewSet):
-    queryset = PromoCode.objects.select_related("branch", "organization")
+    queryset = (PromoCode.objects.select_related("branch", "organization").prefetch_related("segment_plans")
+                .annotate(recipient_count=Count("recipients", distinct=True)))
     serializer_class = PromoCodeSerializer
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
     view_permission = "pricing.manage"
     manage_permission = "pricing.manage"
     filterset_fields = ["organization", "branch", "is_active", "discount_type"]
@@ -146,3 +182,79 @@ class PromoCodeViewSet(ScopedModelViewSet):
 
     def extra_create_kwargs(self):
         return {"created_by": self.request.user}
+
+    # ── who a "selected" voucher is for ──
+    def _managed(self, promo):
+        self.require(self.manage_permission, *promo.get_scope_ids())
+
+    @extend_schema(request=RecipientSerializer, responses=RecipientSerializer(many=True), tags=["pricing"])
+    @action(detail=True, methods=["get", "post"])
+    def recipients(self, request, pk=None):
+        """GET lists the customers a voucher is for. POST adds one (`email`, `name`) or many
+        (`recipients: [{email, name}]`, e.g. customers picked from the customer list)."""
+        promo = self.get_object()
+        if request.method == "GET":
+            rows = promo.recipients.all()
+            if q := request.query_params.get("search"):
+                rows = rows.filter(email__icontains=q) | rows.filter(name__icontains=q)
+            return Response(RecipientSerializer(rows.order_by("email"), many=True).data)
+        self._managed(promo)
+        many = request.data.get("recipients")
+        rows = [(r.get("email"), r.get("name", "")) for r in many] if isinstance(many, list) else \
+            [(request.data.get("email"), request.data.get("name", ""))]
+        report = services.add_recipients(promo, rows, first_row=1)
+        if report.invalid and not report.added and not report.existing:
+            raise ValidationError({"email": ["Enter a valid email address."]})
+        audit.record(request, "add_voucher_recipients", promo, {"added": report.added})
+        return Response({"added": report.added, "existing": report.existing, "invalid": report.invalid,
+                         "total": promo.recipients.count()}, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses={204: None}, tags=["pricing"])
+    @action(detail=True, methods=["delete"], url_path=r"recipients/(?P<recipient_id>[0-9a-f-]{36})")
+    def remove_recipient(self, request, pk=None, recipient_id=None):
+        promo = self.get_object()
+        self._managed(promo)
+        row = get_object_or_404(promo.recipients, pk=recipient_id)
+        audit.record(request, "remove_voucher_recipient", promo, {"email": row.email})
+        row.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=None, responses=dict, tags=["pricing"])
+    @action(detail=True, methods=["post"], url_path="recipients/upload")
+    def upload_recipients(self, request, pk=None):
+        """An Excel (.xlsx) or CSV file with Email and Name columns. `mode=replace` drops anyone not in it."""
+        from apps.billing.services import read_rows
+
+        promo = self.get_object()
+        self._managed(promo)
+        upload = request.FILES.get("file")
+        if upload is None:
+            raise ValidationError({"file": ["Choose a file to upload."]})
+        if upload.size > 5 * 1024 * 1024:
+            raise ValidationError({"file": ["The file is larger than 5 MB."]})
+        try:
+            rows = read_rows(upload)
+        except ValueError as exc:
+            raise ValidationError({"file": [str(exc)]}) from exc
+        except Exception as exc:  # a damaged spreadsheet
+            raise ValidationError({"file": ["The file could not be read. Save it again as .xlsx or .csv."]}) from exc
+        replace = request.data.get("mode") == "replace"
+        report = services.add_recipients(promo, rows, replace=replace)
+        audit.record(request, "import_voucher_recipients", promo, {"added": report.added, "removed": report.removed,
+                                                                   "invalid": len(report.invalid), "replace": replace})
+        return Response({"added": report.added, "existing": report.existing, "removed": report.removed,
+                         "invalid": report.invalid, "total": promo.recipients.count()})
+
+    @extend_schema(responses={200: bytes}, tags=["pricing"])
+    @action(detail=True, methods=["get"], url_path="recipients/template")
+    def recipients_template(self, request, pk=None):
+        """A CSV to fill in (Excel opens it), with the current list."""
+        promo = self.get_object()
+        out = io.StringIO()
+        w = csv.writer(out)
+        w.writerow(["Email", "Name"])
+        for r in promo.recipients.order_by("email"):
+            w.writerow([r.email, r.name])
+        response = HttpResponse("\ufeff" + out.getvalue(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="voucher-{promo.code.lower()}-customers.csv"'
+        return response

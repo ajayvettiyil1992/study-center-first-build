@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import jsQR from "jsqr";
-import { AlertTriangle, Camera, CameraOff, CheckCircle2, Keyboard, LogIn, LogOut, ScanLine } from "lucide-react";
+import { AlertTriangle, Camera, CameraOff, CheckCircle2, Keyboard, LogIn, LogOut, ScanLine, TicketPercent } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/data-table";
@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/input";
 import { api, ApiError } from "@/services/api";
 import type { Paginated } from "@/types/api";
 import type { CheckInRecord, ScanResult } from "@/types/domain";
-import { formatDateTime, formatTime, titleCase } from "@/utils/format";
+import { formatDateTime, formatMoney, formatTime, titleCase } from "@/utils/format";
 
 /** Camera QR scanner: decodes frames locally with jsQR (nothing leaves the device except the token). */
 function Scanner({ onToken, paused }: { onToken: (token: string) => void; paused: boolean }) {
@@ -169,6 +169,19 @@ export function CheckInPage() {
                     <Badge variant="secondary">{titleCase(result.kind)}</Badge>
                   </div>
                   <div><div className="font-medium">{result.title}</div><div>{result.seat}</div><div className="text-muted-foreground">{result.branch.name}{result.window_start ? ` · ${formatDateTime(result.window_start)} – ${formatTime(result.window_end)}` : ""}</div></div>
+                  {result.vouchers?.length ? (
+                    <div className="space-y-1 rounded-md border border-dashed border-emerald-300 bg-emerald-50 p-2 text-emerald-900" data-testid="scan-vouchers">
+                      {result.vouchers.map((v) => (
+                        <div key={v.booking + v.code} className="flex items-start gap-2">
+                          <TicketPercent className="mt-0.5 h-4 w-4 shrink-0" />
+                          <div>
+                            <div><span className="font-mono font-semibold">{v.code}</span> applied · {formatMoney(v.discount, v.currency)} off{v.extension ? ` (extension ${v.booking})` : ""}</div>
+                            {v.description ? <div className="text-xs text-emerald-800">{v.description}</div> : null}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                   {result.problem ? <div className="flex items-center gap-2 rounded-md bg-amber-50 p-2 text-amber-800"><AlertTriangle className="h-4 w-4" />{result.problem}</div> : null}
                   {result.open_record ? <div className="flex items-center gap-2 rounded-md bg-emerald-50 p-2 text-emerald-800"><CheckCircle2 className="h-4 w-4" />Checked in at {formatTime(result.open_record.checked_in_at)}</div> : null}
                   <div className="flex gap-2">
