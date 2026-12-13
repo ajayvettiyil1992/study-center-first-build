@@ -8,7 +8,7 @@ so a cancelled booking's pass stops working immediately.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from django.core import signing
@@ -61,6 +61,7 @@ class Subject:
     window_end: datetime | None
     booking_item: BookingItem | None = None
     problem: str = ""
+    vouchers: list = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return {"kind": self.kind, "id": str(self.obj.id), "reference": getattr(self.obj, "reference", ""),
@@ -68,7 +69,8 @@ class Subject:
                                                                          "name": self.branch.name},
                 "customer": {"id": str(self.user.id), "full_name": self.user.full_name, "email": self.user.email,
                              "phone": self.user.phone},
-                "window_start": self.window_start, "window_end": self.window_end, "problem": self.problem}
+                "window_start": self.window_start, "window_end": self.window_end, "problem": self.problem,
+                "vouchers": self.vouchers}
 
 
 def _booking_subject(booking: Booking, now: datetime) -> Subject:
@@ -86,11 +88,19 @@ def _booking_subject(booking: Booking, now: datetime) -> Subject:
         problem = ("Too early: check-in opens "
                    f"{int(early.total_seconds() // 60)} minutes before the start." if upcoming else
                    "This booking has ended.")
+    vouchers = [
+        {"code": b.promo_code.code, "description": b.promo_code.description, "discount": str(b.discount_total),
+         "currency": b.currency, "booking": b.reference, "extension": b.id != booking.id}
+        for b in [booking, *booking.children.exclude(status__in=[Booking.Status.CANCELLED, Booking.Status.EXPIRED])
+                  .select_related("promo_code").order_by("created_at")]
+        if b.promo_code_id
+    ]
     return Subject(Kind.BOOKING, booking, booking.user, booking.branch, item.id if item else booking.id,
                    # a parking booking names the vehicle too, so the gate can match it
                    f"Booking {booking.reference}",
                    ", ".join(seats) + (f" · {booking.vehicle_number}" if booking.vehicle_number else ""),
-                   item.starts_at - early if item else None, item.ends_at if item else None, item, problem)
+                   item.starts_at - early if item else None, item.ends_at if item else None, item, problem,
+                   vouchers)
 
 
 def _membership_subject(m: Membership, now: datetime) -> Subject:

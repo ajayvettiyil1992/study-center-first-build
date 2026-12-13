@@ -21,6 +21,7 @@ import { useRoomLive } from "@/services/realtime";
 import { can, useAuth } from "@/stores/auth";
 import type { Branch, Paginated, Room } from "@/types/api";
 import type { Booking, Customer, Payment, Quote, RoomAvailability } from "@/types/domain";
+import { VoucherPicker } from "@/features/checkout/VoucherPicker";
 import { formatDateTime, formatMoney, formatRange, titleCase, todayIn } from "@/utils/format";
 
 export const PAY_METHODS = [
@@ -183,6 +184,7 @@ function NewBookingDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   const [selected, setSelected] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
   const [vehicle, setVehicle] = React.useState("");
+  const [voucher, setVoucher] = React.useState("");
   const [created, setCreated] = React.useState<Booking | null>(null);
   const room = rooms.data?.find((r) => r.id === roomId);
   const layout = useQuery({ queryKey: ["layout", roomId, "staff"], queryFn: () => layoutApi.get(roomId), enabled: !!roomId });
@@ -197,8 +199,9 @@ function NewBookingDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   useRoomLive(roomId || undefined, () => qc.invalidateQueries({ queryKey: ["availability", roomId] }));
   const byKey = new Map((availability.data?.seats ?? []).map((s) => [s.layout_key, s]));
   const stale = availability.isPlaceholderData || !availability.data; // previous room/time still on screen
-  const body = customer && selected.length ? { customer: customer.id, seats: selected, start: period.start, duration_unit: unit, quantity } : null;
-  const quote = useQuery({ queryKey: ["quote", "staff", body], queryFn: () => api.post<Quote>("/quotes/", body), enabled: !!body, retry: false });
+  const body = customer && selected.length ? { customer: customer.id, seats: selected, start: period.start, duration_unit: unit, quantity, ...(voucher ? { promo_code: voucher } : {}) } : null;
+  const quote = useQuery({ queryKey: ["quote", "staff", body], queryFn: () => api.post<Quote>("/quotes/", body), enabled: !!body, retry: false, placeholderData: keepPreviousData });
+  React.useEffect(() => setVoucher(""), [customer?.id]);
 
   React.useEffect(() => setSelected([]), [roomId, unit, date, time, quantity]);
   const stateOf = (oid: string): MapSeatState => {
@@ -252,7 +255,8 @@ function NewBookingDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
               </div>
               <p className="text-xs text-muted-foreground">{formatRange(period.start, period.end, tz)} ({tz})</p>
               {parking ? <Field label="Vehicle number"><Input className="uppercase" placeholder="KL 07 AB 1234" maxLength={20} value={vehicle} onChange={(e) => setVehicle(e.target.value)} /></Field> : null}
-              {quote.data ? <QuoteSummary quote={quote.data} /> : quote.error ? <p className="text-sm text-destructive">{quote.error instanceof ApiError ? quote.error.summary : "Could not price"}</p> : null}
+              {quote.data && body ? <VoucherPicker compact vouchers={quote.data.vouchers} applied={voucher} currency={quote.data.currency} onApply={setVoucher} onRemove={() => setVoucher("")} /> : null}
+              {quote.data && body ? <QuoteSummary quote={quote.data} /> : quote.error ? <p className="text-sm text-destructive">{quote.error instanceof ApiError ? quote.error.summary : "Could not price"}</p> : null}
               <Button className="w-full" disabled={!body || busy || !quote.data || (parking && !plate)} onClick={submit}>{busy ? <Loader2 className="animate-spin" /> : null} Create booking</Button>
             </div>
             <div className="space-y-2">

@@ -165,6 +165,8 @@ def validate_promo(code: str, *, organization_id, branch_id, user, subtotal: Dec
         raise PricingError("This promo code is not active yet.", "promo_code")
     if promo.valid_until and now > promo.valid_until:
         raise PricingError("This promo code has expired.", "promo_code")
+    if not is_eligible(promo, user):
+        raise PricingError("This code isn't available on your account.", "promo_code")
     if promo.min_subtotal is not None and subtotal < promo.min_subtotal:
         raise PricingError(f"This promo code needs a minimum order of {promo.min_subtotal}.", "promo_code")
     total_used = by_user = 0
@@ -179,18 +181,76 @@ def validate_promo(code: str, *, organization_id, branch_id, user, subtotal: Dec
     return promo
 
 
+def is_eligible(promo: PromoCode, user) -> bool:
+    """Everyone may use an "everyone" code; a "selected" one only the customers on its list (by email) or in
+    one of its segments."""
+    if promo.audience == PromoCode.Audience.EVERYONE:
+        return True
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    email = (user.email or "").strip().lower()
+    if email and promo.recipients.filter(email=email).exists():
+        return True
+    if promo.segment_new_customers or promo.segment_min_bookings:
+        from apps.bookings.models import Booking
+
+        done = Booking.objects.filter(user=user, organization_id=promo.organization_id, parent__isnull=True,
+                                      status__in=[Booking.Status.CONFIRMED, Booking.Status.COMPLETED]).count()
+        if promo.segment_new_customers and done == 0:
+            return True
+        if promo.segment_min_bookings and done >= promo.segment_min_bookings:
+            return True
+    plans = list(promo.segment_plans.values_list("id", flat=True))
+    if plans:
+        from apps.memberships.models import Membership
+
+        if Membership.objects.filter(user=user, plan_id__in=plans, status=Membership.Status.ACTIVE,
+                                     ends_at__gt=timezone.now()).exists():
+            return True
+    return False
+
+
+def promo_discount(promo: PromoCode, base: Decimal) -> Decimal:
+    if base <= 0:
+        return ZERO
+    discount = money(base * promo.value / 100) if promo.discount_type == PromoCode.DiscountType.PERCENT \
+        else money(promo.value)
+    if promo.max_discount is not None:
+        discount = min(discount, promo.max_discount)
+    return min(discount, base)
+
+
+def available_vouchers(*, organization_id, branch_id, user, subtotal: Decimal) -> list[dict]:
+    """Codes shown at checkout that this customer may use on this order right now, best saving first."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return []
+    now = timezone.now()
+    candidates = PromoCode.objects.filter(organization_id=organization_id, is_active=True, show_at_checkout=True).filter(
+        Q(branch__isnull=True) | Q(branch_id=branch_id),
+        Q(valid_from__isnull=True) | Q(valid_from__lte=now),
+        Q(valid_until__isnull=True) | Q(valid_until__gt=now),
+    )
+    out = []
+    for promo in candidates:
+        try:
+            validate_promo(promo.code, organization_id=organization_id, branch_id=branch_id, user=user,
+                           subtotal=subtotal)
+        except PricingError:
+            continue
+        out.append({"code": promo.code, "description": promo.description, "discount_type": promo.discount_type,
+                    "value": str(promo.value), "max_discount": str(promo.max_discount) if promo.max_discount else None,
+                    "valid_until": promo.valid_until.isoformat() if promo.valid_until else None,
+                    "discount": str(promo_discount(promo, subtotal))})
+    out.sort(key=lambda v: Decimal(v["discount"]), reverse=True)
+    return out
+
+
 def _apply_promo(lines: list[QuoteLine], promo: PromoCode) -> None:
     payable = [line for line in lines if line.amount > 0]
     base = sum((line.amount for line in payable), ZERO)
     if base <= 0:
         return
-    if promo.discount_type == PromoCode.DiscountType.PERCENT:
-        discount = money(base * promo.value / 100)
-    else:
-        discount = money(promo.value)
-    if promo.max_discount is not None:
-        discount = min(discount, promo.max_discount)
-    discount = min(discount, base)
+    discount = promo_discount(promo, base)
     # Spread proportionally; the last line absorbs rounding.
     remaining = discount
     for i, line in enumerate(payable):
@@ -239,3 +299,43 @@ def quote(lines: list[QuoteLine], *, organization_id, branch_id, user=None, prom
     for line in lines:
         line.tax = money((line.amount - line.discount) * line.tax_percent / 100)
     return Quote(currency=currency, lines=lines, promo=promo)
+
+
+# ── voucher recipients ───────────────────────────────────────────────────
+@dataclass
+class RecipientReport:
+    added: int
+    existing: int
+    removed: int
+    invalid: list[dict]
+
+
+def add_recipients(promo: PromoCode, rows, *, replace: bool = False, first_row: int = 2) -> RecipientReport:
+    """Add (email, name) rows to a voucher's list; bad emails are reported, duplicates kept once.
+    `replace` drops everyone not in `rows`."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+    from django.db import transaction
+
+    from .models import PromoRecipient
+
+    clean: dict[str, str] = {}
+    invalid = []
+    for line, (email, name) in enumerate(rows, start=first_row):
+        email = (email or "").strip().lower()
+        if not email and not (name or "").strip():
+            continue
+        try:
+            validate_email(email)
+        except ValidationError:
+            invalid.append({"row": line, "email": email, "reason": "Not a valid email address"})
+            continue
+        clean.setdefault(email, (name or "").strip()[:150])
+    with transaction.atomic():
+        removed = 0
+        if replace:
+            removed, _ = promo.recipients.exclude(email__in=clean).delete()
+        have = set(promo.recipients.values_list("email", flat=True))
+        new = [PromoRecipient(promo=promo, email=e, name=n) for e, n in clean.items() if e not in have]
+        PromoRecipient.objects.bulk_create(new)
+    return RecipientReport(added=len(new), existing=len(clean) - len(new), removed=removed, invalid=invalid)

@@ -12,6 +12,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isBay, type LayoutDocument } from "@/editor/types";
 import { useCheckout } from "@/features/checkout/useCheckout";
+import { VoucherPicker } from "@/features/checkout/VoucherPicker";
 import { api, ApiError } from "@/services/api";
 import { useRoomLive } from "@/services/realtime";
 import { useAuth } from "@/stores/auth";
@@ -376,6 +377,10 @@ export function RoomBookingPage() {
                 <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{quote.error instanceof ApiError ? quote.error.summary : "Could not price this booking."}</p>
               ) : quote.data && body ? (
                 <QuoteSummary quote={quote.data} />
+              ) : null}
+              {quote.data ? (
+                <VoucherPicker vouchers={quote.data.vouchers} applied={appliedPromo} currency={quote.data.currency}
+                  onApply={(code) => { setPromo(code); setAppliedPromo(code); }} onRemove={() => { setPromo(""); setAppliedPromo(""); }} />
               ) : null}
               {selectedSeats.length && status === "authenticated" ? (
                 <div className="flex gap-2">

@@ -55,6 +55,7 @@ export interface Quote {
   starts_at: string;
   ends_at: string;
   hold_minutes: number;
+  vouchers?: QuoteVoucher[];
 }
 
 export type BookingStatus = "pending_payment" | "confirmed" | "cancelled" | "expired" | "completed";
@@ -208,6 +209,25 @@ export interface PromoCode {
   per_user_limit: number | null;
   is_active: boolean;
   times_redeemed: number;
+  valid_days: number | null;
+  audience: "everyone" | "selected";
+  show_at_checkout: boolean;
+  segment_plans: UUID[];
+  segment_plan_names: string[];
+  segment_min_bookings: number | null;
+  segment_new_customers: boolean;
+  recipient_count?: number;
+}
+
+/** A voucher the customer can use on the quoted order, offered at checkout. */
+export interface QuoteVoucher {
+  code: string;
+  description: string;
+  discount_type: "percent" | "fixed";
+  value: string;
+  max_discount: string | null;
+  valid_until: string | null;
+  discount: string;
 }
 
 export interface MembershipPlan {
@@ -377,6 +397,8 @@ export interface ScanResult extends Omit<Pass, "token" | "starts_at" | "ends_at"
   customer: { id: UUID; full_name: string; email: string; phone: string };
   can_check_in: boolean;
   open_record: CheckInRecord | null;
+  /** Vouchers used on the booking and its extensions. */
+  vouchers?: { code: string; description: string; discount: string; currency: string; booking: string; extension: boolean }[];
 }
 
 export interface CheckInRecord {
