@@ -1,3 +1,4 @@
+import { BentSvg, FloorSvg, viewBoxOf } from "./svgFloor";
 import { isBookable, type LayoutDocument, type LayoutObject } from "./types";
 
 const FILL: Partial<Record<LayoutObject["type"], string>> = {
@@ -28,11 +29,11 @@ export function LayoutPreview({
   showNumbers?: boolean;
   title?: string;
 }) {
-  const { width, height } = doc.room;
   return (
-    <svg viewBox={`-10 -10 ${width + 20} ${height + 20}`} className={className} role="img" aria-label={title ?? "Layout preview"} preserveAspectRatio="xMidYMid meet">
-      <rect x={0} y={0} width={width} height={height} fill="#fff" stroke="#0f172a" strokeWidth={Math.max(2, width / 300)} />
+    <svg viewBox={viewBoxOf(doc)} className={className} role="img" aria-label={title ?? "Layout preview"} preserveAspectRatio="xMidYMid meet">
+      <FloorSvg doc={doc} fill="#fff" />
       {doc.objects.map((o) => {
+        if (o.properties?.bend) return <BentSvg key={o.id} o={o} color={FILL[o.type] ?? "#94a3b8"} />;
         const cx = o.x + o.width / 2;
         const cy = o.y + o.height / 2;
         const transform = o.rotation ? `rotate(${o.rotation} ${cx} ${cy})` : undefined;

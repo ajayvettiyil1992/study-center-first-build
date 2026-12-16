@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { LayoutDocument, ValidationReport } from "@/editor/types";
-import { api } from "@/services/api";
+import { api, sendForm } from "@/services/api";
 import type { Paginated, SeatCategory, StudyZone } from "@/types/api";
 
 export interface TemplateRef {
@@ -44,6 +44,8 @@ export interface LayoutPayload {
   };
   published: LayoutVersionSummary | null;
   has_unpublished_changes: boolean;
+  /** The room has a floor-plan picture to trace in the designer. */
+  has_background?: boolean;
 }
 
 export interface TemplateVersion {
@@ -101,6 +103,12 @@ export interface PublishResult {
 
 export const layoutApi = {
   get: (roomId: string) => api.get<LayoutPayload>(`/layouts/${roomId}/`),
+  uploadBackground: (roomId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return sendForm<{ has_background: boolean }>("POST", `/layouts/${roomId}/background/`, form);
+  },
+  removeBackground: (roomId: string) => api.delete(`/layouts/${roomId}/background/`),
   saveDraft: (roomId: string, document: LayoutDocument, base_revision: number) =>
     api.put<LayoutPayload>(`/layouts/${roomId}/draft/`, { document, base_revision }),
   validate: (roomId: string, document?: LayoutDocument) =>

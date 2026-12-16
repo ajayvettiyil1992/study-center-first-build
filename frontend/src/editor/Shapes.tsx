@@ -1,5 +1,21 @@
+import type * as React from "react";
 import { Arc, Circle, Group, Line, Rect, Text } from "react-konva";
+import { bentLocal } from "./outline";
 import type { LayoutObject } from "./types";
+
+/** A bent wall, partition or lane: a thick stroke along its curved centre line, with a light hit box. */
+function Bent({ obj, color, accent, dash, zoom, children }: { obj: LayoutObject; color: string; accent?: string; dash?: number[]; zoom: number; children?: React.ReactNode }) {
+  const pts = bentLocal(obj).flatMap((p) => [p.x, p.y]);
+  const thick = Math.min(obj.width, obj.height);
+  return (
+    <Group>
+      <Rect width={obj.width} height={obj.height} fill="transparent" stroke={accent} strokeWidth={accent ? hairline(zoom) : 0} dash={[4 / zoom, 4 / zoom]} />
+      {accent ? <Line points={pts} stroke={accent} strokeWidth={thick + hairline(zoom, 4)} lineCap="butt" lineJoin="round" listening={false} /> : null}
+      <Line points={pts} stroke={color} strokeWidth={thick} lineCap="butt" lineJoin="round" dash={dash} hitStrokeWidth={thick} />
+      {children}
+    </Group>
+  );
+}
 
 export const SEAT_FALLBACK = "#64748b";
 
@@ -80,6 +96,14 @@ export function ObjectShape({ obj, color, selected, problem, zoom }: ShapeProps)
       );
     }
     case "lane": {
+      if (obj.properties?.bend) {
+        const pts = bentLocal(obj).flatMap((p) => [p.x, p.y]);
+        return (
+          <Bent obj={obj} color="#4b5563" accent={accent} zoom={zoom}>
+            <Line points={pts} stroke="#fde68a" strokeWidth={Math.min(w, h) * 0.025} dash={[Math.max(w, h) * 0.04, Math.max(w, h) * 0.03]} listening={false} />
+          </Bent>
+        );
+      }
       // Asphalt, with a dashed centre line along its long side and an arrow for the way traffic runs
       const along = w >= h;
       const dash = [Math.max(w, h) * 0.04, Math.max(w, h) * 0.03];
@@ -130,8 +154,10 @@ export function ObjectShape({ obj, color, selected, problem, zoom }: ShapeProps)
         </Group>
       );
     case "wall":
+      if (obj.properties?.bend) return <Bent obj={obj} color={obj.properties?.color ?? "#334155"} accent={accent} zoom={zoom} />;
       return <Rect width={w} height={h} fill={obj.properties?.color ?? "#334155"} stroke={accent} strokeWidth={accent ? strokeW : 0} />;
     case "partition":
+      if (obj.properties?.bend) return <Bent obj={obj} color="#94a3b8" accent={accent} dash={[6 / zoom, 4 / zoom]} zoom={zoom} />;
       return <Rect width={w} height={h} fill="#94a3b8" stroke={accent ?? "#64748b"} strokeWidth={strokeW} dash={[6 / zoom, 4 / zoom]} />;
     case "window":
       return (

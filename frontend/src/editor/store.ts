@@ -1,9 +1,12 @@
 import { create } from "zustand";
 import type { DisplayUnit } from "./geometry";
 import * as ops from "./operations";
-import type { LayoutDocument, LayoutObject } from "./types";
+import { normalise } from "./outline";
+import type { LayoutBackground, LayoutDocument, LayoutObject, OutlineCorner } from "./types";
 
-export type Tool = "select" | "pan" | "wall" | "partition";
+/** `shape` edits the room's outline; `plan` places and scales the floor-plan picture. */
+export type Tool = "select" | "pan" | "wall" | "partition" | "shape" | "plan";
+export type ShapeSel = { kind: "corner" | "edge"; index: number } | null;
 
 const HISTORY_LIMIT = 100;
 
@@ -20,6 +23,10 @@ interface EditorState {
   showGrid: boolean;
   unit: DisplayUnit;
   clipboard: LayoutObject[];
+  /** The corner or edge picked in shape mode. */
+  shapeSel: ShapeSel;
+  /** Points clicked while setting the plan picture's scale (room cm). */
+  calibration: { x: number; y: number }[] | null;
 
   load: (doc: LayoutDocument) => void;
   markSaved: () => void;
@@ -47,6 +54,17 @@ interface EditorState {
   ungroup: () => void;
   setRoomSize: (width: number, height: number) => void;
   setGridSize: (size: number) => void;
+  /** Replace the outline (undefined = back to the plain rectangle); keeps the floor in positive coordinates. */
+  setOutline: (outline: OutlineCorner[] | undefined) => void;
+  updateCorner: (index: number, patch: Partial<OutlineCorner>) => void;
+  setWallThickness: (thickness: number) => void;
+  setBackground: (patch: Partial<LayoutBackground> | null) => void;
+  setShapeSel: (sel: ShapeSel) => void;
+  startCalibration: () => void;
+  addCalibrationPoint: (p: { x: number; y: number }) => void;
+  /** Scale the picture so the two clicked points are `cm` apart. */
+  applyCalibration: (cm: number) => void;
+  cancelCalibration: () => void;
 
   setTool: (tool: Tool) => void;
   setView: (zoom: number, pan: { x: number; y: number }) => void;
@@ -70,8 +88,10 @@ export const useEditor = create<EditorState>((set, get) => ({
   showGrid: true,
   unit: "m",
   clipboard: [],
+  shapeSel: null,
+  calibration: null,
 
-  load: (doc) => set({ doc, selected: [], past: [], future: [], dirty: false }),
+  load: (doc) => set({ doc, selected: [], past: [], future: [], dirty: false, shapeSel: null, calibration: null }),
   markSaved: () => set({ dirty: false }),
 
   commit: (update) => {
@@ -159,10 +179,65 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().commit((d) => ({ ...d, objects: ops.distributeObjects(d.objects, ids(get().selected), axis) })),
   group: () => get().commit((d) => ({ ...d, objects: ops.groupObjects(d.objects, ids(get().selected)) })),
   ungroup: () => get().commit((d) => ({ ...d, objects: ops.ungroupObjects(d.objects, ids(get().selected)) })),
-  setRoomSize: (width, height) => get().commit((d) => ({ ...d, room: { width, height } })),
+  setRoomSize: (width, height) => get().commit((d) => ({ ...d, room: { ...d.room, width, height } })),
   setGridSize: (size) => get().commit((d) => ({ ...d, grid: { size } })),
+  setOutline: (outline) => {
+    get().commit((d) => {
+      if (!outline) {
+        const { outline: _o, wall: _w, ...room } = d.room;
+        return { ...d, room };
+      }
+      return normalise({ ...d, room: { ...d.room, outline, wall: d.room.wall ?? { thickness: 20 } } });
+    });
+    const sel = get().shapeSel;
+    if (sel && (!outline || sel.index >= outline.length)) set({ shapeSel: null });
+  },
+  updateCorner: (index, patch) => {
+    const outline = get().doc.room.outline;
+    if (!outline?.[index]) return;
+    const next = outline.map((c, i) => {
+      if (i !== index) return c;
+      const merged = { ...c, ...patch };
+      if (!merged.r) delete merged.r;
+      if (!merged.bend) delete merged.bend;
+      return merged;
+    });
+    get().setOutline(next);
+  },
+  setWallThickness: (thickness) => get().commit((d) => ({ ...d, room: { ...d.room, wall: { thickness } } })),
+  setBackground: (patch) => get().commit((d) => {
+    if (patch === null) {
+      const { background: _b, ...rest } = d;
+      return rest;
+    }
+    const base: LayoutBackground = d.background ?? { x: 0, y: 0, width: d.room.width, height: d.room.height, opacity: 0.5 };
+    return { ...d, background: { ...base, ...patch } };
+  }),
+  setShapeSel: (shapeSel) => set({ shapeSel }),
+  startCalibration: () => set({ calibration: [], tool: "plan", selected: [] }),
+  addCalibrationPoint: (p) => {
+    const c = get().calibration;
+    if (c && c.length < 2) set({ calibration: [...c, p] });
+  },
+  applyCalibration: (cm) => {
+    const c = get().calibration;
+    const bg = get().doc.background;
+    if (!c || c.length < 2 || !bg) return;
+    const measured = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y);
+    if (measured < 1 || cm <= 0) return;
+    const f = cm / measured;
+    const o = c[0];
+    get().setBackground({ x: o.x + (bg.x - o.x) * f, y: o.y + (bg.y - o.y) * f, width: bg.width * f, height: bg.height * f });
+    set({ calibration: null });
+  },
+  cancelCalibration: () => set({ calibration: null }),
 
-  setTool: (tool) => set({ tool }),
+  setTool: (tool) => set({
+    tool,
+    shapeSel: tool === "shape" ? get().shapeSel : null,
+    calibration: tool === "plan" ? get().calibration : null,
+    selected: tool === "shape" || tool === "plan" ? [] : get().selected,
+  }),
   setView: (zoom, pan) => set({ zoom: Math.min(8, Math.max(0.05, zoom)), pan }),
   toggleSnap: () => set({ snapToGrid: !get().snapToGrid }),
   toggleGrid: () => set({ showGrid: !get().showGrid }),

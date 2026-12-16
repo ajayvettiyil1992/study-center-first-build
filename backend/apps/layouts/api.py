@@ -1,10 +1,15 @@
+import mimetypes
+from pathlib import Path
+
 from django.db import transaction
+from django.http import FileResponse
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
@@ -93,6 +98,9 @@ class SaveAsTemplateSerializer(serializers.Serializer):
     branch_only = serializers.BooleanField(default=False, help_text="Limit the template to this room's branch")
 
 
+BACKGROUND_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+
+
 def _room_payload(room: Room) -> dict:
     return {
         "id": str(room.id), "number": room.number, "name": room.name, "branch": str(room.branch_id),
@@ -106,7 +114,8 @@ def layout_payload(room: Room, layout: Layout | None) -> dict:
     if layout is None:  # never saved: computed draft, nothing persisted yet
         return {"room": _room_payload(room), "draft": {
             "document": services.document_from_room(room), "revision": 0, "updated_at": None,
-            "updated_by_email": None, "source_template": None}, "published": None, "has_unpublished_changes": True}
+            "updated_by_email": None, "source_template": None}, "published": None, "has_unpublished_changes": True,
+            "has_background": False}
     tv = layout.draft_source_template_version
     published = layout.published_version
     return {
@@ -123,6 +132,7 @@ def layout_payload(room: Room, layout: Layout | None) -> dict:
         },
         "published": LayoutVersionSerializer(published).data if published else None,
         "has_unpublished_changes": published is None or published.document != layout.draft_document,
+        "has_background": bool(layout.background_image),
     }
 
 
@@ -174,6 +184,44 @@ class LayoutViewSet(viewsets.ViewSet):
             return _translate(exc)
         audit.record(request, "save_layout_draft", layout, {"revision": layout.draft_revision})
         return Response(layout_payload(room, self._layout(room)))
+
+    @extend_schema(request=None, responses={200: dict}, tags=["layouts"])
+    @action(detail=True, methods=["get", "post", "delete"], parser_classes=[MultiPartParser, FormParser])
+    def background(self, request, room_id=None):
+        """The floor-plan picture traced in the designer: GET downloads it, POST (`file`: PNG, JPEG or WebP,
+        up to 10 MB) replaces it, DELETE removes it."""
+        if request.method == "GET":
+            room = self._room(room_id)
+            layout = self._layout(room)
+            if layout is None or not layout.background_image:
+                raise NotFound("This room has no floor-plan image.")
+            name = layout.background_image.name
+            kind = mimetypes.guess_type(name)[0] or "application/octet-stream"
+            return FileResponse(layout.background_image.open("rb"), content_type=kind)
+        room, layout = self._manageable_layout(room_id)
+        old = layout.background_image.name if layout.background_image else ""
+        if request.method == "DELETE":
+            layout.background_image = None
+            layout.save(update_fields=["background_image", "updated_at"])
+        else:
+            upload = request.FILES.get("file")
+            if upload is None:
+                return Response({"error": {"code": "validation_error", "message": "Choose an image.",
+                                           "fields": {"file": ["Choose an image."]}}}, status=400)
+            if Path(upload.name).suffix.lower() not in BACKGROUND_SUFFIXES:
+                return Response({"error": {"code": "validation_error", "message": "Use a PNG, JPEG or WebP image.",
+                                           "fields": {"file": ["Use a PNG, JPEG or WebP image. Export a PDF page "
+                                                               "as an image first."]}}}, status=400)
+            if upload.size > 10 * 1024 * 1024:
+                return Response({"error": {"code": "validation_error", "message": "The image is larger than 10 MB.",
+                                           "fields": {"file": ["The image is larger than 10 MB."]}}}, status=400)
+            layout.background_image.save(upload.name, upload, save=False)
+            layout.save(update_fields=["background_image", "updated_at"])
+        if old:
+            layout.background_image.storage.delete(old)
+        audit.record(request, "remove_layout_background" if request.method == "DELETE" else "upload_layout_background",
+                     layout, {})
+        return Response({"has_background": bool(layout.background_image)})
 
     @extend_schema(request=None, responses={200: dict}, tags=["layouts"])
     @action(detail=True, methods=["post"])

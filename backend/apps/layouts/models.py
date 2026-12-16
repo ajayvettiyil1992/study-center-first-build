@@ -12,7 +12,16 @@ from django.db import models
 
 from apps.core.models import LIVE, SoftDeleteModel, TimeStampedModel
 
+from apps.support.models import private_storage
+
 from .document import empty_document
+
+
+def background_path(instance, filename: str) -> str:
+    import uuid
+    from pathlib import Path
+
+    return f"layouts/{instance.room_id}/{uuid.uuid4().hex}{Path(filename).suffix.lower()[:6]}"
 
 
 class Layout(TimeStampedModel):
@@ -29,6 +38,8 @@ class Layout(TimeStampedModel):
     published_version = models.ForeignKey(
         "layouts.LayoutVersion", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # A floor-plan picture traced in the designer. Private: only staff who can see the room download it.
+    background_image = models.FileField(storage=private_storage, upload_to=background_path, blank=True)
 
     scope_org_field = "branch__organization_id"
     scope_branch_field = "branch_id"

@@ -3,6 +3,7 @@
  * No three.js imports, so it is cheap to unit-test. `Room3D` turns each group into one
  * InstancedMesh (one draw call per group, whatever the seat count).
  */
+import { bentPolyline, flatten, signedArea, type Pt } from "@/editor/outline";
 import type { LayoutDocument, LayoutObject, ObjectType } from "@/editor/types";
 import { boxCentre, cmToWorld, docRotationToY, rotateOffset } from "./units";
 
@@ -59,7 +60,13 @@ export interface SeatInfo {
 }
 
 export interface BuiltScene {
-  room: { width: number; depth: number; height: number };
+  room: {
+    width: number;
+    depth: number;
+    height: number;
+    /** A shaped room's floor as world [x, z] points; absent for a plain rectangle. */
+    outline?: [number, number][];
+  };
   /** True when the room has parking bays: it is drawn as a car park, on concrete. */
   parking: boolean;
   parts: Part[];
@@ -167,6 +174,48 @@ function bayParts(o: LayoutObject): Part[] {
   return out;
 }
 
+/**
+ * Boxes along a polyline: one per segment, lengthened at each joint by the mitre so neighbours meet.
+ * `out` shifts every box sideways (cm, + to the left of travel), e.g. to stand an outer wall outside the floor.
+ */
+export function polylineParts(points: Pt[], thickness: number, kind: PartKind, height: number, objectId: string,
+                              opts: { closed?: boolean; out?: number } = {}): Part[] {
+  const { closed = false, out = 0 } = opts;
+  const n = points.length;
+  const segs = closed ? n : n - 1;
+  const dirAt = (i: number) => {
+    const a = points[((i % n) + n) % n], b = points[(((i + 1) % n) + n) % n];
+    return Math.atan2(b.y - a.y, b.x - a.x);
+  };
+  const mitre = (i: number, j: number) => {
+    let turn = Math.abs(dirAt(j) - dirAt(i));
+    if (turn > Math.PI) turn = 2 * Math.PI - turn;
+    return Math.min(thickness, (thickness / 2) * Math.abs(Math.tan(turn / 2)));
+  };
+  const parts: Part[] = [];
+  for (let i = 0; i < segs; i++) {
+    const a = points[i], b = points[(i + 1) % n];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.5) continue;
+    const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+    const extA = closed || i > 0 ? mitre(i - 1, i) : 0;
+    const extB = closed || i < segs - 1 ? mitre(i, i + 1) : 0;
+    const L = len + extA + extB;
+    const cx = (a.x + b.x) / 2 + ux * (extB - extA) / 2 + uy * out;
+    const cy = (a.y + b.y) / 2 + uy * (extB - extA) / 2 - ux * out;
+    const piece: LayoutObject = {
+      id: objectId, type: "wall", x: cx - L / 2, y: cy - thickness / 2, width: L, height: thickness,
+      rotation: ((Math.atan2(uy, ux) * 180) / Math.PI + 360) % 360,
+    };
+    parts.push(box(piece, kind, height));
+  }
+  return parts;
+}
+
+function bentParts(o: LayoutObject, kind: PartKind, height: number): Part[] {
+  return polylineParts(bentPolyline(o, 4), Math.min(o.width, o.height), kind, height, o.id);
+}
+
 export function buildScene(doc: LayoutDocument, roomHeightM = HEIGHTS.wall): BuiltScene {
   const parts: Part[] = [];
   const seats: SeatInfo[] = [];
@@ -201,16 +250,16 @@ export function buildScene(doc: LayoutDocument, roomHeightM = HEIGHTS.wall): Bui
         break;
       }
       case "lane":
-        parts.push(box(o, "lane", 0.004));
+        parts.push(...(o.properties?.bend ? bentParts(o, "lane", 0.004) : [box(o, "lane", 0.004)]));
         break;
       case "pillar":
         parts.push(box(o, "pillar", wallHeight));
         break;
       case "wall":
-        parts.push(box(o, "wall", wallHeight));
+        parts.push(...(o.properties?.bend ? bentParts(o, "wall", wallHeight) : [box(o, "wall", wallHeight)]));
         break;
       case "partition":
-        parts.push(box(o, "partition", HEIGHTS.partition));
+        parts.push(...(o.properties?.bend ? bentParts(o, "partition", HEIGHTS.partition) : [box(o, "partition", HEIGHTS.partition)]));
         break;
       case "door":
         parts.push(box(o, "door", HEIGHTS.door));
@@ -240,8 +289,16 @@ export function buildScene(doc: LayoutDocument, roomHeightM = HEIGHTS.wall): Bui
       }
     }
   }
+  let outline: [number, number][] | undefined;
+  if (doc.room.outline?.length) {
+    const floor = flatten(doc.room.outline, 3);
+    outline = floor.map((p) => [cmToWorld(p.x), cmToWorld(p.y)]);
+    const t = doc.room.wall?.thickness ?? 0;
+    // the outer wall stands just outside the floor, which keeps its full area
+    if (t > 0) parts.push(...polylineParts(floor, t, "wall", wallHeight, "outer-wall", { closed: true, out: signedArea(floor) > 0 ? t / 2 : -t / 2 }));
+  }
   return {
-    room: { width: cmToWorld(doc.room.width), depth: cmToWorld(doc.room.height), height: wallHeight },
+    room: { width: cmToWorld(doc.room.width), depth: cmToWorld(doc.room.height), height: wallHeight, outline },
     parking: seats.some((s) => s.vehicle),
     parts,
     seats,

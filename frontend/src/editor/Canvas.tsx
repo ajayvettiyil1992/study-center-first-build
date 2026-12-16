@@ -1,14 +1,16 @@
 import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import * as React from "react";
-import { Group, Layer, Line, Rect, Shape, Stage, Transformer } from "react-konva";
+import { Group, Layer, Line, Rect, Stage, Transformer } from "react-konva";
 import { CATALOG_BY_KEY, createFromCatalog, newId } from "./catalog";
 import { aabb, boxFromSegment, intersects, round2, snap } from "./geometry";
 import { findProblems, moveObjects, nextSeatNumber } from "./operations";
+import { roomOutline } from "./outline";
+import { BendHandle, CalibrationMarks, FloorLayer, ShapeHandles, usePlanImage } from "./RoomShape";
 import { Rulers, RULER } from "./Rulers";
 import { ObjectShape } from "./Shapes";
 import { useEditor } from "./store";
-import { numberPrefix, type LayoutObject } from "./types";
+import { numberPrefix, type LayoutObject, type OutlineCorner } from "./types";
 
 export const DND_MIME = "application/x-layout-item";
 
@@ -16,11 +18,13 @@ interface Props {
   categoryColors: Record<string, string>;
   readOnly?: boolean;
   highlightIds?: Set<string>;
+  /** API path of the room's floor-plan picture, when it has one. */
+  planImagePath?: string | null;
 }
 
 type Point = { x: number; y: number };
 
-export function EditorCanvas({ categoryColors, readOnly = false, highlightIds }: Props) {
+export function EditorCanvas({ categoryColors, readOnly = false, highlightIds, planImagePath }: Props) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const stageRef = React.useRef<Konva.Stage>(null);
   const trRef = React.useRef<Konva.Transformer>(null);
@@ -37,7 +41,15 @@ export function EditorCanvas({ categoryColors, readOnly = false, highlightIds }:
   const tool = useEditor((s) => s.tool);
   const snapOn = useEditor((s) => s.snapToGrid);
   const showGrid = useEditor((s) => s.showGrid);
+  const shapeSel = useEditor((s) => s.shapeSel);
+  const calibration = useEditor((s) => s.calibration);
   const { select, clearSelection, commit, addObjects, setView } = useEditor.getState();
+  const [outlinePreview, setOutlinePreview] = React.useState<OutlineCorner[] | null>(null);
+  const [bendPreview, setBendPreview] = React.useState<number | null>(null);
+  const planImage = usePlanImage(planImagePath);
+  const shaping = tool === "shape" && !readOnly;
+  const placingPlan = tool === "plan" && !readOnly;
+  const outline = outlinePreview ?? roomOutline(doc);
 
   const gridSize = doc.grid?.size ?? 10;
   const problems = React.useMemo(() => findProblems(doc), [doc]);
@@ -115,6 +127,7 @@ export function EditorCanvas({ categoryColors, readOnly = false, highlightIds }:
     return p ? toWorld(p) : null;
   };
   const snapPoint = (p: Point): Point => (snapOn ? { x: snap(p.x, gridSize), y: snap(p.y, gridSize) } : p);
+  const snapLength = (v: number) => (snapOn ? snap(v, gridSize) : Math.round(v));
 
   // ── zoom ─────────────────────────────────────────────────────────────
   const onWheel = (e: KonvaEventObject<WheelEvent>) => {
@@ -135,6 +148,11 @@ export function EditorCanvas({ categoryColors, readOnly = false, highlightIds }:
     if (panning || readOnly || e.evt.button !== 0) return;
     const p = pointer();
     if (!p) return;
+    if (placingPlan && calibration && calibration.length < 2) {
+      useEditor.getState().addCalibrationPoint({ x: round2(p.x), y: round2(p.y) });
+      return;
+    }
+    if (shaping || placingPlan) return;
     if (tool === "wall" || tool === "partition") {
       const s = snapPoint(p);
       setSegment({ a: s, b: s });
@@ -252,7 +270,9 @@ export function EditorCanvas({ categoryColors, readOnly = false, highlightIds }:
     addObjects([createFromCatalog(item, p.x, p.y, nextSeatNumber(doc.objects, numberPrefix(item)))]);
   };
 
-  const cursor = panning ? "grab" : tool === "wall" || tool === "partition" ? "crosshair" : "default";
+  const cursor = panning ? "grab" : tool === "wall" || tool === "partition" || (placingPlan && calibration && calibration.length < 2) ? "crosshair" : "default";
+  const single = selected.length === 1 && tool === "select" && !readOnly ? doc.objects.find((o) => o.id === selected[0]) : undefined;
+  const dimObjects = shaping || placingPlan;
 
   return (
     <div
@@ -282,11 +302,18 @@ export function EditorCanvas({ categoryColors, readOnly = false, highlightIds }:
           onMouseUp={onMouseUp}
         >
           <Layer>
-            <Rect name="room-bg" x={0} y={0} width={doc.room.width} height={doc.room.height} fill="#ffffff" shadowColor="#0f172a" shadowOpacity={0.12} shadowBlur={12 / zoom} />
-            {showGrid ? <GridShape width={doc.room.width} height={doc.room.height} step={gridSize} zoom={zoom} /> : null}
-            <Rect x={0} y={0} width={doc.room.width} height={doc.room.height} stroke="#0f172a" strokeWidth={2 / zoom} listening={false} />
+            <FloorLayer
+              outline={outline}
+              wall={doc.room.outline?.length ? doc.room.wall?.thickness ?? 0 : 0}
+              zoom={zoom}
+              grid={{ show: showGrid, step: gridSize, width: doc.room.width, height: doc.room.height }}
+              image={planImage}
+              background={doc.background}
+              planMode={placingPlan && !calibration}
+              onPlanMoved={(x, y) => useEditor.getState().setBackground({ x: round2(x), y: round2(y) })}
+            />
           </Layer>
-          <Layer>
+          <Layer opacity={dimObjects ? 0.35 : 1} listening={!dimObjects}>
             {doc.objects.map((obj) => {
               const c = { x: obj.x + obj.width / 2, y: obj.y + obj.height / 2 };
               const problem = problems.duplicateIds.has(obj.id) || problems.outsideIds.has(obj.id) || !!highlightIds?.has(obj.id);
@@ -309,7 +336,7 @@ export function EditorCanvas({ categoryColors, readOnly = false, highlightIds }:
                   onDragMove={(e) => onObjectDragMove(obj, e)}
                   onDragEnd={(e) => onObjectDragEnd(obj, e)}
                 >
-                  <ObjectShape obj={obj} color={categoryColors[obj.properties?.category ?? "standard"]} selected={selectedSet.has(obj.id)} problem={problem} zoom={zoom} />
+                  <ObjectShape obj={bendPreview !== null && single?.id === obj.id ? { ...obj, properties: { ...obj.properties, bend: bendPreview } } : obj} color={categoryColors[obj.properties?.category ?? "standard"]} selected={selectedSet.has(obj.id)} problem={problem} zoom={zoom} />
                 </Group>
               );
             })}
@@ -341,42 +368,30 @@ export function EditorCanvas({ categoryColors, readOnly = false, highlightIds }:
             {segment ? (
               <Line points={[segment.a.x, segment.a.y, segment.b.x, segment.b.y]} stroke={tool === "wall" ? "#334155" : "#94a3b8"} strokeWidth={tool === "wall" ? 15 : 6} opacity={0.7} listening={false} />
             ) : null}
+            {single ? (
+              <BendHandle obj={single} zoom={zoom} snapLength={snapLength} onPreview={setBendPreview}
+                onCommit={(bend) => useEditor.getState().updateObject(single.id, { properties: { ...single.properties, bend: bend || undefined } })} />
+            ) : null}
           </Layer>
+          {shaping || calibration ? (
+            <Layer>
+              {shaping ? (
+                <ShapeHandles
+                  outline={outline}
+                  zoom={zoom}
+                  snapPoint={snapPoint}
+                  snapLength={snapLength}
+                  selected={shapeSel}
+                  onSelect={(s) => useEditor.getState().setShapeSel(s)}
+                  onPreview={setOutlinePreview}
+                  onCommit={(o) => useEditor.getState().setOutline(o)}
+                />
+              ) : null}
+              {calibration ? <CalibrationMarks points={calibration} zoom={zoom} /> : null}
+            </Layer>
+          ) : null}
         </Stage>
       </div>
     </div>
-  );
-}
-
-function GridShape({ width, height, step, zoom }: { width: number; height: number; step: number; zoom: number }) {
-  let s = step;
-  while (s * zoom < 8) s *= 2;
-  return (
-    <Shape
-      listening={false}
-      sceneFunc={(ctx) => {
-        const c = ctx._context;
-        c.save();
-        for (const [major, color] of [[false, "#eef2f7"], [true, "#dbe3ee"]] as const) {
-          c.beginPath();
-          c.strokeStyle = color;
-          c.lineWidth = 1 / zoom;
-          for (let x = 0; x <= width; x += s) {
-            const isMajor = Math.round(x) % 100 === 0;
-            if (isMajor !== major) continue;
-            c.moveTo(x, 0);
-            c.lineTo(x, height);
-          }
-          for (let y = 0; y <= height; y += s) {
-            const isMajor = Math.round(y) % 100 === 0;
-            if (isMajor !== major) continue;
-            c.moveTo(0, y);
-            c.lineTo(width, y);
-          }
-          c.stroke();
-        }
-        c.restore();
-      }}
-    />
   );
 }

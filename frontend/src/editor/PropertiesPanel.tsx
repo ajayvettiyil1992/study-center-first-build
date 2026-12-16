@@ -21,6 +21,8 @@ import type { SeatCategory } from "@/types/api";
 import { TYPE_LABEL } from "./catalog";
 import { fromDisplay, normaliseRotation, toDisplay, type DisplayUnit } from "./geometry";
 import { findProblems } from "./operations";
+import { BENDABLE, centreLine, edgeLength, maxRadius, roomOutline } from "./outline";
+import { RoomShapePanel, type PlanImageControls } from "./RoomShapePanel";
 import { selectSelectedObjects, useEditor } from "./store";
 import { BAY_CATEGORY, PARKING_CATEGORIES, isBay, isBookable, vehicleOf, type LayoutObject, type Vehicle } from "./types";
 
@@ -83,7 +85,7 @@ function Geometry({ obj, unit }: { obj: LayoutObject; unit: DisplayUnit }) {
   );
 }
 
-export function PropertiesPanel({ categories: allCategories, zones = [], mode = "seats" }: { categories: SeatCategory[]; zones?: { code: string; name: string }[]; mode?: "seats" | "parking" }) {
+export function PropertiesPanel({ categories: allCategories, zones = [], mode = "seats", plan }: { categories: SeatCategory[]; zones?: { code: string; name: string }[]; mode?: "seats" | "parking"; plan?: PlanImageControls }) {
   // the bay categories follow the vehicle; a seat chooses only among the seat ones
   const categories = React.useMemo(() => allCategories.filter((c) => !PARKING_CATEGORIES.has(c.code)), [allCategories]);
   // useShallow: the selector builds a new array each call; compare by element identity to avoid render loops.
@@ -92,6 +94,47 @@ export function PropertiesPanel({ categories: allCategories, zones = [], mode = 
   const doc = useEditor((s) => s.doc);
   const st = useEditor.getState();
   const problems = React.useMemo(() => findProblems(doc), [doc]);
+  const tool = useEditor((s) => s.tool);
+  const shapeSel = useEditor((s) => s.shapeSel);
+
+  if (tool === "shape" && shapeSel) {
+    const outline = roomOutline(doc);
+    const i = shapeSel.index;
+    const c = outline[i];
+    if (c) {
+      const set = (patch: Partial<typeof c>) => st.updateCorner(i, patch);
+      return (
+        <aside className="w-64 shrink-0 space-y-4 overflow-y-auto border-l bg-background p-4 text-sm">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold">{shapeSel.kind === "corner" ? `Corner ${i + 1}` : `Edge ${i + 1}–${(i + 1) % outline.length + 1}`}</h3>
+            <Button variant="ghost" size="sm" className="h-7" onClick={() => st.setShapeSel(null)}>Room</Button>
+          </div>
+          {shapeSel.kind === "corner" ? (
+            <div className="grid grid-cols-2 gap-2">
+              <NumberField label="X" suffix={unit} step={0.01} value={toDisplay(c.x, unit)} onCommit={(v) => set({ x: Math.round(fromDisplay(v, unit)) })} />
+              <NumberField label="Y" suffix={unit} step={0.01} value={toDisplay(c.y, unit)} onCommit={(v) => set({ y: Math.round(fromDisplay(v, unit)) })} />
+              <NumberField label="Rounding" suffix={unit} step={0.01} value={toDisplay(c.r ?? 0, unit)} onCommit={(v) => v >= 0 && set({ r: Math.min(Math.round(fromDisplay(v, unit)), maxRadius(outline, i)) })} />
+              {maxRadius(outline, i) === 0 ? <p className="col-span-2 text-[11px] text-muted-foreground">Rounding works where two straight edges meet.</p> : null}
+              <Button variant="outline" size="sm" className="col-span-2" disabled={outline.length <= 3} onClick={() => { st.setOutline(outline.filter((_, k) => k !== i)); st.setShapeSel(null); }}>Remove corner</Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <NumberField label="Length" suffix={unit} step={0.01} value={toDisplay(Math.round(edgeLength(outline, i)), unit)} onCommit={(len) => {
+                if (len <= 0) return;
+                const a = outline[i], b = outline[(i + 1) % outline.length], cur = edgeLength(outline, i) || 1, L = fromDisplay(len, unit);
+                st.setOutline(outline.map((k, j) => (j === (i + 1) % outline.length ? { ...k, x: Math.round(a.x + ((b.x - a.x) * L) / cur), y: Math.round(a.y + ((b.y - a.y) * L) / cur) } : k)));
+              }} />
+              <NumberField label="Curve" suffix={unit} step={0.01} value={toDisplay(c.bend ?? 0, unit)} onCommit={(v) => {
+                const max = edgeLength(outline, i) / 2;
+                set({ bend: Math.max(-max, Math.min(max, Math.round(fromDisplay(v, unit)))) });
+              }} />
+              <p className="col-span-2 text-[11px] leading-relaxed text-muted-foreground">Positive curves bow out of the room, negative into it. Half the edge's length makes a half circle.</p>
+            </div>
+          )}
+        </aside>
+      );
+    }
+  }
 
   if (!selected.length) {
     const seats = doc.objects.filter((o) => o.type === "seat");
@@ -100,8 +143,14 @@ export function PropertiesPanel({ categories: allCategories, zones = [], mode = 
       <aside className="w-64 shrink-0 space-y-4 overflow-y-auto border-l bg-background p-4 text-sm">
         <h3 className="font-semibold">Room</h3>
         <div className="grid grid-cols-2 gap-2">
-          <NumberField label="Width" suffix={unit} step={0.01} value={toDisplay(doc.room.width, unit)} onCommit={(v) => v > 0 && st.setRoomSize(fromDisplay(v, unit), doc.room.height)} />
-          <NumberField label="Depth" suffix={unit} step={0.01} value={toDisplay(doc.room.height, unit)} onCommit={(v) => v > 0 && st.setRoomSize(doc.room.width, fromDisplay(v, unit))} />
+          {doc.room.outline?.length ? (
+            <p className="col-span-2 text-xs text-muted-foreground">Size {toDisplay(doc.room.width, unit)} × {toDisplay(doc.room.height, unit)} {unit} (from the shape)</p>
+          ) : (
+            <>
+              <NumberField label="Width" suffix={unit} step={0.01} value={toDisplay(doc.room.width, unit)} onCommit={(v) => v > 0 && st.setRoomSize(fromDisplay(v, unit), doc.room.height)} />
+              <NumberField label="Depth" suffix={unit} step={0.01} value={toDisplay(doc.room.height, unit)} onCommit={(v) => v > 0 && st.setRoomSize(doc.room.width, fromDisplay(v, unit))} />
+            </>
+          )}
           <NumberField label="Grid" suffix="cm" value={doc.grid?.size ?? 10} onCommit={(v) => v >= 1 && v <= 500 && st.setGridSize(v)} />
           <div className="space-y-1">
             <Label className="text-[11px] text-muted-foreground">Display unit</Label>
@@ -111,6 +160,7 @@ export function PropertiesPanel({ categories: allCategories, zones = [], mode = 
             </Select>
           </div>
         </div>
+        <RoomShapePanel unit={unit} plan={plan} />
         <dl className="grid grid-cols-2 gap-y-1 rounded-md bg-muted/50 p-3 text-xs">
           <dt className="text-muted-foreground">Objects</dt><dd className="text-right">{doc.objects.length}</dd>
           {mode === "parking" || bays.length ? (
@@ -170,6 +220,17 @@ export function PropertiesPanel({ categories: allCategories, zones = [], mode = 
             <option value="left">Left</option>
             <option value="none">Sliding / none</option>
           </Select>
+        </div>
+      ) : null}
+      {single && BENDABLE.has(single.type) ? (
+        <div className="space-y-1">
+          <NumberField label="Curve" suffix={unit} step={0.01} value={toDisplay(single.properties?.bend ?? 0, unit)} onCommit={(v) => {
+            const { a, b } = centreLine(single);
+            const max = Math.hypot(b.x - a.x, b.y - a.y) / 2;
+            const bend = Math.max(-max, Math.min(max, Math.round(fromDisplay(v, unit))));
+            st.updateObject(single.id, { properties: { ...single.properties, bend: bend || undefined } });
+          }} />
+          <p className="text-[11px] text-muted-foreground">Or drag the orange diamond in its middle.</p>
         </div>
       ) : null}
       {single?.type === "label" ? (

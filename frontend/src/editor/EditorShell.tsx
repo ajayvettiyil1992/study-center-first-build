@@ -8,6 +8,7 @@ import {
   ListOrdered,
   Loader2,
   Magnet,
+  PenLine,
   Maximize,
   MousePointer2,
   Redo2,
@@ -31,6 +32,7 @@ import { EditorCanvas } from "./Canvas";
 import { GridGeneratorDialog, RenumberDialog } from "./GeneratorDialogs";
 import { LeftSidebar, type EditorMode } from "./LeftSidebar";
 import { PropertiesPanel } from "./PropertiesPanel";
+import type { PlanImageControls } from "./RoomShapePanel";
 import { useEditor } from "./store";
 import type { LayoutDocument } from "./types";
 
@@ -50,6 +52,8 @@ export interface EditorShellProps {
   highlightIds?: Set<string>;
   /** "parking" lays out a parking area: bays, lanes and pillars in place of seats and furniture. */
   mode?: EditorMode;
+  /** A floor-plan picture to trace (rooms only): where it's downloaded from, and how to change it. */
+  plan?: PlanImageControls & { path: string | null };
 }
 
 function ToolButton({ label, onClick, disabled, active, children }: { label: string; onClick?: () => void; disabled?: boolean; active?: boolean; children: React.ReactNode }) {
@@ -72,7 +76,7 @@ function ToolButton({ label, onClick, disabled, active, children }: { label: str
 const isTyping = (e: KeyboardEvent) => !!(e.target as HTMLElement).closest("input,textarea,select,[contenteditable=true]");
 
 export function EditorShell(props: EditorShellProps) {
-  const { title, subtitle, backTo, categories, zones, onSave, saveLabel = "Save", actions, templatesPanel, status, highlightIds, mode = "seats" } = props;
+  const { title, subtitle, backTo, categories, zones, onSave, saveLabel = "Save", actions, templatesPanel, status, highlightIds, mode = "seats", plan } = props;
   const dirty = useEditor((s) => s.dirty);
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
@@ -128,8 +132,17 @@ export function EditorShell(props: EditorShellProps) {
       if (mod && k === "v") { e.preventDefault(); s.paste(); return; }
       if (mod && k === "a") { e.preventDefault(); s.selectAll(); return; }
       if (mod && k === "g") { e.preventDefault(); if (e.shiftKey) s.ungroup(); else s.group(); return; }
+      if ((k === "delete" || k === "backspace") && s.tool === "shape") {
+        e.preventDefault();
+        const outline = s.doc.room.outline;
+        if (s.shapeSel?.kind === "corner" && outline && outline.length > 3) {
+          s.setOutline(outline.filter((_, i) => i !== s.shapeSel!.index));
+          s.setShapeSel(null);
+        }
+        return;
+      }
       if (k === "delete" || k === "backspace") { e.preventDefault(); s.deleteSelected(); return; }
-      if (k === "escape") { s.clearSelection(); s.setTool("select"); return; }
+      if (k === "escape") { s.clearSelection(); s.cancelCalibration(); s.setTool("select"); return; }
       if (k === "r" && !mod) { s.rotateSelected(e.shiftKey ? -90 : 90); return; }
       if (k === "v" && !mod) { s.setTool("select"); return; }
       if (k === "h" && !mod) { s.setTool("pan"); return; }
@@ -180,6 +193,7 @@ export function EditorShell(props: EditorShellProps) {
         <div className="mx-1 h-6 w-px bg-border" />
         <ToolButton label="Select (V)" active={tool === "select"} onClick={() => st.setTool("select")}><MousePointer2 /></ToolButton>
         <ToolButton label="Pan (H, or hold Space)" active={tool === "pan"} onClick={() => st.setTool("pan")}><Hand /></ToolButton>
+        <ToolButton label="Edit room shape" active={tool === "shape"} onClick={() => st.setTool(tool === "shape" ? "select" : "shape")}><PenLine /></ToolButton>
         <ToolButton label="Duplicate (Ctrl+D)" onClick={st.duplicateSelected} disabled={!hasSelection}><Copy /></ToolButton>
         <ToolButton label="Rotate 90° (R)" onClick={() => st.rotateSelected(90)} disabled={!hasSelection}><RotateCw /></ToolButton>
         <ToolButton label="Delete (Del)" onClick={st.deleteSelected} disabled={!hasSelection}><Trash2 /></ToolButton>
@@ -202,9 +216,9 @@ export function EditorShell(props: EditorShellProps) {
       <div className="flex min-h-0 flex-1">
         <LeftSidebar templatesPanel={templatesPanel} mode={mode} />
         <main className="min-w-0 flex-1">
-          <EditorCanvas categoryColors={categoryColors} highlightIds={highlightIds} />
+          <EditorCanvas categoryColors={categoryColors} highlightIds={highlightIds} planImagePath={plan?.has ? plan.path : null} />
         </main>
-        <PropertiesPanel categories={categories} zones={zones} mode={mode} />
+        <PropertiesPanel categories={categories} zones={zones} mode={mode} plan={plan} />
       </div>
       <GridGeneratorDialog open={gridOpen} onOpenChange={setGridOpen} categories={categories} mode={mode} />
       <RenumberDialog open={renumberOpen} onOpenChange={setRenumberOpen} />

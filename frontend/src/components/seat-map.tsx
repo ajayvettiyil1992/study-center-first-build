@@ -3,6 +3,7 @@
  * Seats are keyboard-focusable buttons; status colours come from the seat tokens in index.css.
  */
 import * as React from "react";
+import { BentSvg, FloorSvg, viewBoxOf } from "@/editor/svgFloor";
 import { isBay, isBookable, type LayoutDocument, type LayoutObject } from "@/editor/types";
 import { cn } from "@/utils/cn";
 
@@ -54,20 +55,20 @@ export function SeatMap({
   labelOf?: (objectId: string) => string;
   className?: string;
 }) {
-  const { width, height } = doc.room;
   const [focus, setFocus] = React.useState<string | null>(null);
   const parking = doc.objects.some(isBay);
   return (
     <svg
-      viewBox={`-10 -10 ${width + 20} ${height + 20}`}
+      viewBox={viewBoxOf(doc)}
       className={cn("h-full w-full select-none", className)}
       role="group"
       aria-label={parking ? "Parking plan" : "Seat map"}
       preserveAspectRatio="xMidYMid meet"
       data-testid="seat-map"
     >
-      <rect x={0} y={0} width={width} height={height} fill={parking ? "#E5E7EB" : "#fff"} stroke="#0f172a" strokeWidth={Math.max(2, width / 300)} />
+      <FloorSvg doc={doc} fill={parking ? "#E5E7EB" : "#fff"} />
       {doc.objects.filter((o) => !isBookable(o)).map((o) => {
+        if (o.properties?.bend) return <BentSvg key={o.id} o={o} color={FILL[o.type] ?? "#94a3b8"} dash={o.type === "partition" ? "12 8" : undefined} />;
         const cx = o.x + o.width / 2;
         const cy = o.y + o.height / 2;
         const transform = o.rotation ? `rotate(${o.rotation} ${cx} ${cy})` : undefined;

@@ -43,6 +43,27 @@ export interface ObjectProperties {
   swing?: "left" | "right" | "none";
   fontSize?: number;
   vehicle?: Vehicle;
+  /** wall, partition, lane: how far the middle bows out from straight (cm); + towards the local top. */
+  bend?: number;
+}
+
+/** A corner of a free-form room. `bend` curves the edge to the next corner; `r` rounds this corner. */
+export interface OutlineCorner {
+  x: number;
+  y: number;
+  r?: number;
+  bend?: number;
+}
+
+/** Placement of the uploaded floor-plan picture under the drawing (designer only). */
+export interface LayoutBackground {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  opacity?: number;
+  locked?: boolean;
+  hidden?: boolean;
 }
 
 export interface LayoutObject {
@@ -63,9 +84,10 @@ export interface LayoutObject {
 export interface LayoutDocument {
   layout_version: 1;
   unit: "cm";
-  room: { width: number; height: number };
+  room: { width: number; height: number; outline?: OutlineCorner[]; wall?: { thickness: number } };
   grid?: { size: number };
   objects: LayoutObject[];
+  background?: LayoutBackground;
 }
 
 export interface ValidationIssue {

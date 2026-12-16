@@ -2,7 +2,10 @@
 import { seatLabel, type Scheme } from "@/features/spaces/numbering";
 import { newId } from "./catalog";
 import { aabb, center, normaliseRotation, round2, unionBox, type Box } from "./geometry";
+import { flatten, pointInPolygon } from "./outline";
 import { isBookable, numberPrefix, type LayoutDocument, type LayoutObject, type ObjectProperties } from "./types";
+
+const ON_EDGE = new Set(["wall", "door", "window", "partition"]);
 
 export type Align = "left" | "center-x" | "right" | "top" | "center-y" | "bottom";
 
@@ -183,9 +186,13 @@ export function findProblems(doc: LayoutDocument): { duplicateIds: Set<string>; 
   const duplicateIds = new Set<string>();
   byNumber.forEach((ids) => ids.length > 1 && ids.forEach((id) => duplicateIds.add(id)));
   const outsideIds = new Set<string>();
+  const floor = doc.room.outline?.length ? flatten(doc.room.outline) : null;
   for (const o of doc.objects) {
     const c = center(o);
-    if (c.x < 0 || c.y < 0 || c.x > doc.room.width || c.y > doc.room.height) outsideIds.add(o.id);
+    // walls, doors and windows may sit on a shaped room's edge
+    if (floor && !ON_EDGE.has(o.type)) {
+      if (!pointInPolygon(c.x, c.y, floor)) outsideIds.add(o.id);
+    } else if (c.x < 0 || c.y < 0 || c.x > doc.room.width || c.y > doc.room.height) outsideIds.add(o.id);
   }
   return { duplicateIds, outsideIds };
 }

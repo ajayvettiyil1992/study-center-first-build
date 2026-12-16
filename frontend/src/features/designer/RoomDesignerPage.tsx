@@ -29,6 +29,8 @@ export function RoomDesignerPage() {
   const zones = useZones(roomId);
   const [highlight, setHighlight] = React.useState<Set<string>>();
   const [dialog, setDialog] = React.useState<null | "validate" | "publish" | "history" | "save-template">(null);
+  // bumped on every upload so the canvas fetches the new picture
+  const [planVersion, setPlanVersion] = React.useState(0);
 
   const adopt = React.useCallback((p: LayoutPayload, reload = true) => {
     setPayload(p);
@@ -93,6 +95,19 @@ export function RoomDesignerPage() {
         status={status}
         highlightIds={highlight}
         mode={room.category === "parking" ? "parking" : "seats"}
+        plan={editable ? {
+          has: !!payload.has_background,
+          path: `/layouts/${roomId}/background/#${planVersion}`,
+          upload: async (file) => {
+            await layoutApi.uploadBackground(roomId, file);
+            setPayload((p) => (p ? { ...p, has_background: true } : p));
+            setPlanVersion((v) => v + 1);
+          },
+          remove: async () => {
+            await layoutApi.removeBackground(roomId);
+            setPayload((p) => (p ? { ...p, has_background: false } : p));
+          },
+        } : undefined}
         templatesPanel={editable ? <TemplatesPanel roomId={roomId} organizationId={room.organization} branchId={room.branch} revision={revision} onApplied={(p) => adopt(p)} /> : undefined}
         actions={
           <>
@@ -367,7 +382,7 @@ function TemplatesPanel({ roomId, organizationId, branchId, revision, onApplied 
           <div className="text-[11px] text-muted-foreground">{t.current?.seat_count ?? 0} seats · {t.is_system ? "Platform" : t.branch_name ?? "Organization"}</div>
           <div className="mt-1.5 flex gap-1">
             <Button size="sm" variant="outline" className="h-7 flex-1 px-2 text-[11px]" disabled={busy === t.id} onClick={() => apply(t.id, false)}>Apply</Button>
-            <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" disabled={busy === t.id} onClick={() => apply(t.id, true)} title="Apply but keep this room's dimensions">Keep size</Button>
+            <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" disabled={busy === t.id} onClick={() => apply(t.id, true)} title="Apply but keep this room's size and shape">Keep shape</Button>
           </div>
         </div>
       ))}

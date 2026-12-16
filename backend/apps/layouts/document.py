@@ -18,8 +18,11 @@ from dataclasses import dataclass, field
 
 from jsonschema import Draft202012Validator
 
+from .geometry import bounds, flatten, outline_problems, point_in_polygon
+
 SCHEMA_VERSION = 1
 MAX_OBJECTS = 3000
+MAX_CORNERS = 64
 
 OBJECT_TYPES = [
     "seat", "desk", "chair", "table", "round_table", "wall", "door", "window", "partition", "cabinet", "label",
@@ -64,6 +67,35 @@ SCHEMA = {
             "properties": {
                 "width": {"type": "number", "minimum": 50, "maximum": 100000},
                 "height": {"type": "number", "minimum": 50, "maximum": 100000},
+                # A free-form floor (see geometry.py); without it the room is the width × height rectangle.
+                "outline": {
+                    "type": "array", "minItems": 3, "maxItems": MAX_CORNERS,
+                    "items": {
+                        "type": "object", "required": ["x", "y"], "additionalProperties": False,
+                        "properties": {
+                            "x": {"type": "number", "minimum": 0, "maximum": 100000},
+                            "y": {"type": "number", "minimum": 0, "maximum": 100000},
+                            "r": {"type": "number", "minimum": 0, "maximum": 50000},
+                            "bend": {"type": "number", "minimum": -50000, "maximum": 50000},
+                        },
+                    },
+                },
+                "wall": {
+                    "type": "object", "additionalProperties": False,
+                    "properties": {"thickness": {"type": "number", "minimum": 0, "maximum": 100}},
+                },
+            },
+        },
+        # Where the uploaded floor-plan image sits under the drawing, for tracing (designer only).
+        "background": {
+            "type": "object", "required": ["x", "y", "width", "height"], "additionalProperties": False,
+            "properties": {
+                "x": {"type": "number", "minimum": -100000, "maximum": 200000},
+                "y": {"type": "number", "minimum": -100000, "maximum": 200000},
+                "width": _size, "height": _size,
+                "opacity": {"type": "number", "minimum": 0, "maximum": 1},
+                "locked": {"type": "boolean"},
+                "hidden": {"type": "boolean"},
             },
         },
         "grid": {
@@ -102,6 +134,8 @@ SCHEMA = {
                         "swing": {"enum": ["left", "right", "none"]},
                         "fontSize": {"type": "number", "minimum": 4, "maximum": 400},
                         "vehicle": {"enum": list(VEHICLES)},
+                        # wall, partition, lane: how far the middle bows out from straight (cm)
+                        "bend": {"type": "number", "minimum": -50000, "maximum": 50000},
                     },
                 },
             },
@@ -185,6 +219,16 @@ def validate_structure(doc) -> ValidationReport:
         if len(ids) > 1:
             report.errors.append(Issue("duplicate_seat_number", f"Seat number {number} is used {len(ids)} times.", ids))
 
+    outline = doc["room"].get("outline")
+    if outline:
+        problems = outline_problems(outline)
+        if not problems:
+            min_x, min_y, max_x, max_y = bounds(flatten(outline))
+            if min(min_x, min_y) < -1 or max_x > doc["room"]["width"] + 1 or max_y > doc["room"]["height"] + 1:
+                problems = ["The room's outline goes beyond the room's width and depth."]
+        for problem in problems:
+            report.errors.append(Issue("room_outline", problem))
+
     report.stats = {
         "objects": len(doc["objects"]),
         "seats": sum(1 for o in doc["objects"] if is_bookable(o)),
@@ -215,11 +259,17 @@ def validate_for_publish(doc, *, category_codes: set[str], zone_codes: set[str],
     if not report.valid:
         return report
     rw, rh = doc["room"]["width"], doc["room"]["height"]
+    floor = flatten(doc["room"]["outline"]) if doc["room"].get("outline") else None
     outside, unknown_cat, unknown_zone = [], [], []
     seats = [o for o in doc["objects"] if is_bookable(o)]
     for obj in doc["objects"]:
         cx, cy = center(obj)
-        if not (0 <= cx <= rw and 0 <= cy <= rh):
+        # Walls, doors and windows may sit on the boundary itself.
+        on_edge_ok = obj["type"] in STRUCTURAL_TYPES
+        if floor is not None and not on_edge_ok:
+            if not point_in_polygon(cx, cy, floor):
+                outside.append(obj["id"])
+        elif not (0 <= cx <= rw and 0 <= cy <= rh):
             outside.append(obj["id"])
         if is_bookable(obj):
             props = obj.get("properties", {})

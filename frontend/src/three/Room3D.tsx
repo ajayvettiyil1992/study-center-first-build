@@ -318,6 +318,15 @@ function SceneContents({
   const cut = (h: number) => (lowWalls ? Math.min(1, 1.1 / h) : 1);
   const scaleOf: Partial<Record<Furniture, number>> = { wall: cut(scene.room.height), partition: cut(HEIGHTS.partition), door: cut(HEIGHTS.door), pillar: cut(scene.room.height) };
   const pick = onSeatClick ? (id: string) => onSeatClick(id) : undefined;
+  // Laid flat by the mesh's −90° turn about X, so a shape point (x, −z) lands on the floor at (x, z).
+  const floorShape = React.useMemo(() => {
+    const o = scene.room.outline;
+    if (!o?.length) return null;
+    const s = new THREE.Shape();
+    o.forEach(([x, z], i) => (i ? s.lineTo(x, -z) : s.moveTo(x, -z)));
+    s.closePath();
+    return s;
+  }, [scene.room.outline]);
   const seatProps = { onPick: pick, onHover: setHovered };
 
   return (
@@ -325,12 +334,21 @@ function SceneContents({
       <ambientLight intensity={0.55} />
       <hemisphereLight args={["#ffffff", "#d9d5cc", 0.55]} />
       <KeyLight focus={focus} />
-      {/* floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[scene.room.width / 2, 0, scene.room.depth / 2]} receiveShadow onPointerMove={() => setHovered(null)}>
-        <planeGeometry args={[scene.room.width, scene.room.depth]} />
-        <meshStandardMaterial color={scene.parking ? "#c9c9c4" : "#f2f0eb"} roughness={1} />
-      </mesh>
-      <gridHelper args={[Math.max(scene.room.width, scene.room.depth), Math.round(Math.max(scene.room.width, scene.room.depth)), "#e4e1da", "#e9e7e1"]} position={[scene.room.width / 2, 0.002, scene.room.depth / 2]} />
+      {/* floor: the room's own shape, or its rectangle */}
+      {floorShape ? (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow onPointerMove={() => setHovered(null)}>
+          <shapeGeometry args={[floorShape]} />
+          <meshStandardMaterial color={scene.parking ? "#c9c9c4" : "#f2f0eb"} roughness={1} side={THREE.DoubleSide} />
+        </mesh>
+      ) : (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[scene.room.width / 2, 0, scene.room.depth / 2]} receiveShadow onPointerMove={() => setHovered(null)}>
+            <planeGeometry args={[scene.room.width, scene.room.depth]} />
+            <meshStandardMaterial color={scene.parking ? "#c9c9c4" : "#f2f0eb"} roughness={1} />
+          </mesh>
+          <gridHelper args={[Math.max(scene.room.width, scene.room.depth), Math.round(Math.max(scene.room.width, scene.room.depth)), "#e4e1da", "#e9e7e1"]} position={[scene.room.width / 2, 0.002, scene.room.depth / 2]} />
+        </>
+      )}
 
       <InstancedParts parts={tops} colors={topColors} roughness={0.5} {...seatProps} />
       <InstancedParts parts={parts("seat_leg")} color={FRAME} {...seatProps} />
