@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { Arc, Circle, Group, Line, Rect, Text } from "react-konva";
+import { cabinGeometry } from "./cabin";
 import { bentLocal } from "./outline";
 import type { LayoutObject } from "./types";
 
@@ -41,37 +42,58 @@ export function ObjectShape({ obj, color, selected, problem, zoom }: ShapeProps)
   switch (obj.type) {
     case "seat": {
       const fill = color ?? SEAT_FALLBACK;
-      const deskH = h * 0.42;
-      const fontSize = Math.max(6, Math.min(w, h) * 0.26);
+      const cabin = cabinGeometry(obj);
+      const ix = cabin?.inner.x ?? 0, iy = cabin?.inner.y ?? 0;
+      const iw = cabin?.inner.width ?? w, ih = cabin?.inner.height ?? h;
+      const deskH = Math.min(ih * 0.42, cabin ? 60 : Infinity);
+      const chairW = Math.min(iw * 0.72, cabin ? 55 : Infinity);
+      const chairH = Math.min(ih * 0.5, cabin ? 50 : Infinity);
+      const fontSize = Math.max(6, Math.min(iw, ih, cabin ? 80 : Infinity) * 0.26);
       return (
         <Group>
           {/* hit area */}
-          <Rect width={w} height={h} fill="transparent" />
-          {/* desk at the front (local top) */}
-          <Rect width={w} height={deskH} cornerRadius={Math.min(w, h) * 0.06} fill="#f1f5f9" stroke={accent ?? "#94a3b8"} strokeWidth={strokeW} />
-          {/* chair behind the desk */}
-          <Rect
-            x={w * 0.14}
-            y={deskH + h * 0.06}
-            width={w * 0.72}
-            height={h * 0.5}
-            cornerRadius={Math.min(w, h) * 0.12}
-            fill={fill}
-            stroke={accent ?? "rgba(15,23,42,0.35)"}
-            strokeWidth={strokeW}
-          />
-          {obj.properties?.hasPowerSocket ? <Circle x={w * 0.88} y={deskH * 0.5} radius={Math.min(w, h) * 0.06} fill="#f59e0b" /> : null}
-          {obj.properties?.tier === "premium" ? <Rect x={w * 0.06} y={deskH * 0.25} width={w * 0.08} height={deskH * 0.5} fill="#a855f7" /> : null}
-          <Text
-            text={obj.seatNumber ?? ""}
-            width={w}
-            y={deskH / 2 - fontSize / 2}
-            align="center"
-            fontSize={fontSize}
-            fontStyle="bold"
-            fill={problem ? "#dc2626" : "#0f172a"}
-            listening={false}
-          />
+          <Rect width={w} height={h} fill={cabin ? "#f8fafc" : "transparent"} />
+          {cabin ? (
+            <>
+              {cabin.panels.map((p, i) => (
+                <Rect key={i} x={p.x} y={p.y} width={p.width} height={p.height} fill="#475569" listening={false} />
+              ))}
+              {cabin.door.leaf ? (
+                <>
+                  <Line points={[cabin.door.leaf.hinge.x, cabin.door.leaf.hinge.y, cabin.door.leaf.open.x, cabin.door.leaf.open.y]} stroke="#b45309" strokeWidth={hairline(zoom, 2)} listening={false} />
+                  <Line points={cabin.door.leaf.arc.flatMap((p) => [p.x, p.y])} stroke="#b45309" strokeWidth={hairline(zoom)} dash={[4 / zoom, 3 / zoom]} listening={false} />
+                </>
+              ) : null}
+              {accent ? <Rect width={w} height={h} stroke={accent} strokeWidth={strokeW} listening={false} /> : null}
+            </>
+          ) : null}
+          <Group x={ix} y={iy}>
+            {/* desk at the front (local top) */}
+            <Rect width={iw} height={deskH} cornerRadius={Math.min(iw, ih) * 0.06} fill="#f1f5f9" stroke={cabin ? "#94a3b8" : accent ?? "#94a3b8"} strokeWidth={strokeW} />
+            {/* chair behind the desk */}
+            <Rect
+              x={(iw - chairW) / 2}
+              y={deskH + Math.min(ih * 0.06, 8)}
+              width={chairW}
+              height={chairH}
+              cornerRadius={Math.min(chairW, chairH) * 0.2}
+              fill={fill}
+              stroke={cabin ? "rgba(15,23,42,0.35)" : accent ?? "rgba(15,23,42,0.35)"}
+              strokeWidth={strokeW}
+            />
+            {obj.properties?.hasPowerSocket ? <Circle x={iw - Math.min(iw, ih) * 0.12} y={deskH * 0.5} radius={Math.min(iw, ih, 60) * 0.06} fill="#f59e0b" /> : null}
+            {obj.properties?.tier === "premium" ? <Rect x={iw * 0.06} y={deskH * 0.25} width={Math.min(iw * 0.08, 6)} height={deskH * 0.5} fill="#a855f7" /> : null}
+            <Text
+              text={obj.seatNumber ?? ""}
+              width={iw}
+              y={deskH / 2 - fontSize / 2}
+              align="center"
+              fontSize={fontSize}
+              fontStyle="bold"
+              fill={problem ? "#dc2626" : "#0f172a"}
+              listening={false}
+            />
+          </Group>
         </Group>
       );
     }

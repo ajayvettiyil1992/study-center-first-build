@@ -34,6 +34,18 @@ export const numberPrefix = (o: { type: ObjectType; properties?: ObjectPropertie
   o.type !== "parking_bay" ? "S" : o.properties?.vehicle === "two_wheeler" ? "T" : "P";
 export const vehicleOf = (o: { properties?: ObjectProperties }): Vehicle => (o.properties?.vehicle === "two_wheeler" ? "two_wheeler" : "car");
 
+/** Where a cabin seat's door is: the desk is at the front, so the back or a side. */
+export type CabinDoorSide = "back" | "left" | "right";
+
+/** A seat closed in by panels, entered by a door. */
+export interface CabinSettings {
+  door: CabinDoorSide;
+  /** Which side the door is hinged, seen from outside; none = an open doorway. */
+  swing?: "left" | "right" | "none";
+  /** Panel height, cm. */
+  height?: number;
+}
+
 export interface ObjectProperties {
   category?: string;
   tier?: "standard" | "premium";
@@ -45,6 +57,8 @@ export interface ObjectProperties {
   vehicle?: Vehicle;
   /** wall, partition, lane: how far the middle bows out from straight (cm); + towards the local top. */
   bend?: number;
+  /** seat: a cabin around it, with a door. */
+  cabin?: CabinSettings;
 }
 
 /** A corner of a free-form room. `bend` curves the edge to the next corner; `r` rounds this corner. */

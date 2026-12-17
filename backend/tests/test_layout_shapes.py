@@ -107,3 +107,15 @@ def test_floor_plan_image(world):
 @pytest.fixture(autouse=True)
 def _private_media(settings, tmp_path):
     settings.PRIVATE_MEDIA_ROOT = str(tmp_path / "private")
+
+
+@pytest.mark.parametrize("cabin, ok", [
+    ({"door": "back"}, True),
+    ({"door": "left", "swing": "none", "height": 180}, True),
+    ({"door": "front"}, False),  # the desk is at the front
+    ({"swing": "left"}, False),  # where the door is must be said
+    ({"door": "back", "height": 20}, False),
+    ({"door": "back", "colour": "red"}, False),
+])
+def test_cabin_seats(cabin, ok):
+    assert validate_structure(doc(seat("s1", "A01", cabin=cabin))).valid is ok

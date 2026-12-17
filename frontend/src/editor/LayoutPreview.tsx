@@ -1,3 +1,4 @@
+import { cabinGeometry } from "./cabin";
 import { BentSvg, FloorSvg, viewBoxOf } from "./svgFloor";
 import { isBookable, type LayoutDocument, type LayoutObject } from "./types";
 
@@ -48,11 +49,14 @@ export function LayoutPreview({
           return <ellipse key={o.id} cx={cx} cy={cy} rx={o.width / 2} ry={o.height / 2} fill={FILL.round_table} transform={transform} />;
         }
         const fill = isBookable(o) ? categoryColors[o.properties?.category ?? "standard"] ?? "#64748b" : FILL[o.type] ?? "#e2e8f0";
+        const cabin = cabinGeometry(o);
+        const b = cabin ? { x: o.x + cabin.inner.x, y: o.y + cabin.inner.y, width: cabin.inner.width, height: cabin.inner.height } : o;
         return (
           <g key={o.id} transform={transform}>
-            <rect x={o.x} y={o.y} width={o.width} height={o.height} rx={isBookable(o) ? Math.min(o.width, o.height) * 0.15 : 0} fill={fill} />
+            {cabin?.panels.map((p, i) => <rect key={i} x={o.x + p.x} y={o.y + p.y} width={p.width} height={p.height} fill="#475569" />)}
+            <rect x={b.x} y={b.y} width={b.width} height={b.height} rx={isBookable(o) ? Math.min(b.width, b.height) * 0.15 : 0} fill={fill} />
             {isBookable(o) && showNumbers ? (
-              <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(o.width, o.height) * 0.32} fill="#fff" fontWeight={600}>
+              <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(b.width, b.height) * 0.32} fill="#fff" fontWeight={600}>
                 {o.seatNumber}
               </text>
             ) : null}

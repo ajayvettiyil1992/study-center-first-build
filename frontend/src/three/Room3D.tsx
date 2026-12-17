@@ -38,7 +38,7 @@ export interface Room3DProps {
   controls?: boolean;
 }
 
-type Furniture = Exclude<PartKind, `seat_${string}` | `bay_${string}` | `car_${string}` | `bike_${string}`>;
+type Furniture = Exclude<PartKind, `seat_${string}` | `cabin_${string}` | `bay_${string}` | `car_${string}` | `bike_${string}`>;
 const MATERIAL: Record<Furniture, { color: string; opacity?: number }> = {
   desk: { color: "#d9c4a5" },
   chair: { color: "#5b6170" },
@@ -63,6 +63,8 @@ const hashOf = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) 
 /** The seat's frame (desk legs, chair post and base): one quiet colour whatever the seat's status. */
 const FRAME = "#4a4f5a";
 const DESK_TOP = "#f6f4ef";
+/** Cabin panels: a light screen colour, so the seat inside still reads from above. */
+const CABIN_PANEL = "#d5d9e0";
 
 const STATUS_LABEL: Record<SeatStatus, string> = {
   available: "free", selected: "your pick", held: "being booked", occupied: "booked", unavailable: "unavailable", mine: "yours",
@@ -356,6 +358,8 @@ function SceneContents({
       <InstancedParts parts={parts("seat_post")} color={FRAME} {...seatProps} />
       <InstancedParts parts={cushions} colors={cushionColors} roughness={0.85} {...seatProps} />
       <InstancedParts parts={backs} colors={backColors} roughness={0.85} {...seatProps} />
+      <InstancedParts parts={parts("cabin_panel")} color={CABIN_PANEL} roughness={0.7} heightScale={cut(1.5)} {...seatProps} />
+      <InstancedParts parts={parts("cabin_door")} color={MATERIAL.door.color} heightScale={cut(1.5)} {...seatProps} />
 
       <InstancedParts parts={pads} colors={padColors} roughness={0.9} {...seatProps} />
       <InstancedParts parts={parts("bay_line")} color={PAINT} roughness={0.9} {...seatProps} />

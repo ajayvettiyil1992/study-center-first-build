@@ -3,6 +3,7 @@
  * No three.js imports, so it is cheap to unit-test. `Room3D` turns each group into one
  * InstancedMesh (one draw call per group, whatever the seat count).
  */
+import { cabinGeometry, cabinHeight, innerSeat } from "@/editor/cabin";
 import { bentPolyline, flatten, signedArea, type Pt } from "@/editor/outline";
 import type { LayoutDocument, LayoutObject, ObjectType } from "@/editor/types";
 import { boxCentre, cmToWorld, docRotationToY, rotateOffset } from "./units";
@@ -14,6 +15,8 @@ export type PartKind =
   | "seat_back"
   | "seat_post"
   | "seat_base"
+  | "cabin_panel"
+  | "cabin_door"
   | "desk"
   | "chair"
   | "table"
@@ -108,14 +111,15 @@ function box(o: LayoutObject, kind: PartKind, height: number, base = 0): Part {
  * The desk is a top on two side legs; the chair a cushion with a backrest on the side away from the
  * desk, on a post and a round base. Every part carries the seat id, so any of them picks the seat.
  */
-function seatParts(o: LayoutObject): Part[] {
+function seatParts(seat: LayoutObject): Part[] {
+  const o = innerSeat(seat);
   const w = cmToWorld(o.width);
   const d = cmToWorld(o.height);
   const [cx, cz] = boxCentre(o.x, o.y, o.width, o.height);
   const rot = docRotationToY(o.rotation);
   const topW = w * 0.94;
-  const deskDepth = d * 0.45;
-  const chair = Math.min(w * 0.62, d * 0.42);
+  const deskDepth = Math.min(d * 0.45, 0.65);
+  const chair = Math.min(w * 0.62, d * 0.42, 0.5);
   const deskZ = -d / 2 + deskDepth / 2;
   const chairZ = d / 2 - chair / 2 - d * 0.04;
   const legH = HEIGHTS.desk - HEIGHTS.deskTop;
@@ -133,7 +137,31 @@ function seatParts(o: LayoutObject): Part[] {
     at(0, chairZ, (HEIGHTS.chair - 0.07) / 2, [0.05, HEIGHTS.chair - 0.07, 0.05], "seat_post"),
     at(0, chairZ, HEIGHTS.chair - 0.035, [chair, 0.07, chair], "seat_chair"),
     at(0, chairZ + chair / 2 - 0.03, HEIGHTS.chair + backH / 2, [chair * 0.94, backH, 0.05], "seat_back"),
+    ...cabinParts(seat),
   ];
+}
+
+/** A cabin seat's panels and its door, standing open into the cabin. They pick the seat too. */
+function cabinParts(o: LayoutObject): Part[] {
+  const g = cabinGeometry(o);
+  if (!g) return [];
+  const height = cmToWorld(cabinHeight(o));
+  const rot = docRotationToY(o.rotation);
+  const at = (lx: number, ly: number, size: [number, number, number], kind: PartKind, y = size[1] / 2): Part => {
+    // local (cm, from the box's top-left) → offset from the box centre → world
+    const [ox, oz] = rotateOffset(cmToWorld(lx - o.width / 2), cmToWorld(ly - o.height / 2), o.rotation);
+    const [cx, cz] = boxCentre(o.x, o.y, o.width, o.height);
+    return { kind, objectId: o.id, seatId: o.id, position: [cx + ox, y, cz + oz], size, rotationY: rot };
+  };
+  const parts = g.panels.map((p) => at(p.x + p.width / 2, p.y + p.height / 2, [cmToWorld(p.width), height, cmToWorld(p.height)], "cabin_panel"));
+  const leaf = g.door.leaf;
+  if (leaf) {
+    const along = Math.abs(leaf.open.x - leaf.hinge.x) > Math.abs(leaf.open.y - leaf.hinge.y);
+    const len = cmToWorld(g.door.width);
+    const doorH = Math.min(height, HEIGHTS.door);
+    parts.push(at((leaf.hinge.x + leaf.open.x) / 2, (leaf.hinge.y + leaf.open.y) / 2, along ? [len, doorH, 0.03] : [0.03, doorH, len], "cabin_door"));
+  }
+  return parts;
 }
 
 /**

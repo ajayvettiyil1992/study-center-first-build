@@ -18,13 +18,14 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { SeatCategory } from "@/types/api";
+import { CABIN_HEIGHT, CABIN_MIN } from "./cabin";
 import { TYPE_LABEL } from "./catalog";
 import { fromDisplay, normaliseRotation, toDisplay, type DisplayUnit } from "./geometry";
 import { findProblems } from "./operations";
 import { BENDABLE, centreLine, edgeLength, maxRadius, roomOutline } from "./outline";
 import { RoomShapePanel, type PlanImageControls } from "./RoomShapePanel";
 import { selectSelectedObjects, useEditor } from "./store";
-import { BAY_CATEGORY, PARKING_CATEGORIES, isBay, isBookable, vehicleOf, type LayoutObject, type Vehicle } from "./types";
+import { BAY_CATEGORY, PARKING_CATEGORIES, isBay, isBookable, vehicleOf, type CabinDoorSide, type CabinSettings, type LayoutObject, type Vehicle } from "./types";
 
 /** Numeric input that commits on blur/Enter (one undo step per edit, not per keystroke). */
 function NumberField({ label, value, onCommit, step = 1, suffix }: { label: string; value: number; onCommit: (v: number) => void; step?: number; suffix?: string }) {
@@ -297,6 +298,58 @@ export function PropertiesPanel({ categories: allCategories, zones = [], mode = 
               onChange={(e) => st.updateSelected((o) => (o.type === "seat" ? { properties: { ...o.properties, hasPowerSocket: e.target.checked } } : {}))} />
             Power socket
           </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={seats.every((s) => s.properties?.cabin)}
+              onChange={(e) => {
+                const on = e.target.checked;
+                st.updateSelected((o) => {
+                  if (o.type !== "seat") return {};
+                  if (!on) {
+                    const { cabin: _cabin, ...rest } = o.properties ?? {};
+                    return { properties: rest };
+                  }
+                  // grow a small seat around its centre, so the desk, chair and door fit inside
+                  const width = Math.max(o.width, CABIN_MIN.width);
+                  const height = Math.max(o.height, CABIN_MIN.height);
+                  return {
+                    x: Math.round(o.x - (width - o.width) / 2), y: Math.round(o.y - (height - o.height) / 2), width, height,
+                    properties: { ...o.properties, cabin: o.properties?.cabin ?? { door: "back", swing: "right", height: CABIN_HEIGHT } },
+                  };
+                });
+              }} />
+            Cabin (sides closed, with a door)
+          </label>
+          {seats.every((s) => s.properties?.cabin) ? (() => {
+            const first = seats[0].properties!.cabin!;
+            const same = <K extends keyof CabinSettings>(k: K, fallback: CabinSettings[K]) =>
+              seats.every((s) => (s.properties!.cabin![k] ?? fallback) === (first[k] ?? fallback)) ? String(first[k] ?? fallback) : "";
+            const setCabin = (patch: Partial<CabinSettings>) =>
+              st.updateSelected((o) => (o.type === "seat" && o.properties?.cabin ? { properties: { ...o.properties, cabin: { ...o.properties.cabin, ...patch } } } : {}));
+            return (
+              <div className="space-y-2 border-l-2 pl-3">
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-muted-foreground">Door side</Label>
+                  <Select className="h-8 text-xs" aria-label="Cabin door side" value={same("door", "back")} onChange={(e) => setCabin({ door: e.target.value as CabinDoorSide })}>
+                    <option value="" disabled>Mixed</option>
+                    <option value="back">Back (behind the chair)</option>
+                    <option value="left">Left side</option>
+                    <option value="right">Right side</option>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] text-muted-foreground">Door</Label>
+                  <Select className="h-8 text-xs" aria-label="Cabin door" value={same("swing", "right")} onChange={(e) => setCabin({ swing: e.target.value as CabinSettings["swing"] })}>
+                    <option value="" disabled>Mixed</option>
+                    <option value="right">Hinged on the right</option>
+                    <option value="left">Hinged on the left</option>
+                    <option value="none">Open doorway, no door</option>
+                  </Select>
+                </div>
+                <NumberField label="Panel height" suffix="cm" value={first.height ?? CABIN_HEIGHT} onCommit={(v) => v >= 50 && v <= 400 && setCabin({ height: Math.round(v) })} />
+                <p className="text-[11px] leading-relaxed text-muted-foreground">The desk is at the front; turn the cabin to face the way you want. Left and right are as seen from outside the door.</p>
+              </div>
+            );
+          })() : null}
         </div>
       ) : null}
 

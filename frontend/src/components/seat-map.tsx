@@ -3,6 +3,7 @@
  * Seats are keyboard-focusable buttons; status colours come from the seat tokens in index.css.
  */
 import * as React from "react";
+import { cabinGeometry } from "@/editor/cabin";
 import { BentSvg, FloorSvg, viewBoxOf } from "@/editor/svgFloor";
 import { isBay, isBookable, type LayoutDocument, type LayoutObject } from "@/editor/types";
 import { cn } from "@/utils/cn";
@@ -96,7 +97,6 @@ export function SeatMap({
         const selectable = !!onToggle && (isSelectable ? isSelectable(o.id) : state === "available" || state === "selected");
         const bay = isBay(o);
         const label = labelOf?.(o.id) ?? `${bay ? "Bay" : "Seat"} ${o.seatNumber} · ${state}`;
-        const r = Math.min(o.width, o.height) * 0.15;
         return (
           <g
             key={o.id}
@@ -123,33 +123,59 @@ export function SeatMap({
             {bay ? (
               <BayTile o={o} state={state} focused={focus === o.id} />
             ) : (
-            <g className="seat-tile">
-            {/* Desk edge (front = local top) so orientation is visible */}
-            <rect x={o.x + o.width * 0.08} y={o.y} width={o.width * 0.84} height={o.height * 0.18} rx={r / 2} fill="#CBD5E1" />
-            {state === "selected" || focus === o.id ? (
-              <rect x={o.x - o.width * 0.06} y={o.y + o.height * 0.2} width={o.width * 1.12} height={o.height * 0.86} rx={r * 1.4}
-                fill="none" stroke={focus === o.id ? "#0F172A" : "rgba(29, 78, 216, 0.25)"} strokeWidth={Math.max(3, o.width * 0.08)} />
-            ) : null}
-            <rect
-              x={o.x}
-              y={o.y + o.height * 0.25}
-              width={o.width}
-              height={o.height * 0.75}
-              rx={r}
-              fill={TILE[state].fill}
-              stroke={TILE[state].stroke}
-              strokeWidth={Math.max(2, o.width * 0.035)}
-              strokeDasharray={TILE[state].dash}
-            />
-            <text x={cx} y={o.y + o.height * 0.63} textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(o.width, o.height) * 0.28} fill={TILE[state].text} fontWeight={700} pointerEvents="none">
-              {o.seatNumber}
-            </text>
-            </g>
+            <SeatTile o={o} state={state} focused={focus === o.id} />
             )}
           </g>
         );
       })}
     </svg>
+  );
+}
+
+/**
+ * A study seat: a desk edge at the front (local top) so its direction shows, and the seat's state
+ * below it. A cabin seat adds its panels and door, with the tile inside.
+ */
+function SeatTile({ o, state, focused }: { o: LayoutObject; state: MapSeatState; focused: boolean }) {
+  const cabin = cabinGeometry(o);
+  const b = cabin ? { x: o.x + cabin.inner.x, y: o.y + cabin.inner.y, width: cabin.inner.width, height: cabin.inner.height } : o;
+  const r = Math.min(b.width, b.height) * 0.15;
+  const at = (p: { x: number; y: number }) => `${o.x + p.x} ${o.y + p.y}`;
+  return (
+    <g className="seat-tile">
+      {cabin ? (
+        <>
+          <rect x={o.x} y={o.y} width={o.width} height={o.height} fill="#F8FAFC" />
+          {cabin.panels.map((p, i) => <rect key={i} x={o.x + p.x} y={o.y + p.y} width={p.width} height={p.height} fill="#475569" />)}
+          {cabin.door.leaf ? (
+            <>
+              <path d={`M${at(cabin.door.leaf.hinge)} L${at(cabin.door.leaf.open)}`} stroke="#B45309" strokeWidth={2} fill="none" />
+              <path d={`M${cabin.door.leaf.arc.map(at).join(" L")}`} stroke="#B45309" strokeWidth={1} strokeDasharray="4 3" fill="none" />
+            </>
+          ) : null}
+        </>
+      ) : null}
+      {/* Desk edge (front = local top) so orientation is visible */}
+      <rect x={b.x + b.width * 0.08} y={b.y} width={b.width * 0.84} height={b.height * 0.18} rx={r / 2} fill="#CBD5E1" />
+      {state === "selected" || focused ? (
+        <rect x={b.x - b.width * 0.06} y={b.y + b.height * 0.2} width={b.width * 1.12} height={b.height * 0.86} rx={r * 1.4}
+          fill="none" stroke={focused ? "#0F172A" : "rgba(29, 78, 216, 0.25)"} strokeWidth={Math.max(3, b.width * 0.08)} />
+      ) : null}
+      <rect
+        x={b.x}
+        y={b.y + b.height * 0.25}
+        width={b.width}
+        height={b.height * 0.75}
+        rx={r}
+        fill={TILE[state].fill}
+        stroke={TILE[state].stroke}
+        strokeWidth={Math.max(2, b.width * 0.035)}
+        strokeDasharray={TILE[state].dash}
+      />
+      <text x={b.x + b.width / 2} y={b.y + b.height * 0.63} textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(b.width, b.height) * 0.28} fill={TILE[state].text} fontWeight={700} pointerEvents="none">
+        {o.seatNumber}
+      </text>
+    </g>
   );
 }
 

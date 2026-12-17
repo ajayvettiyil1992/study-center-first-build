@@ -5,6 +5,7 @@ import {
   Car,
   Circle,
   Columns2,
+  DoorClosed,
   DoorOpen,
   Minus,
   PanelTop,
@@ -34,6 +35,7 @@ export const CATALOG: CatalogItem[] = [
   { key: "seat", type: "seat", label: "Study seat", group: "Seats", icon: Armchair, width: 60, height: 60, properties: { category: "standard" } },
   { key: "seat-premium", type: "seat", label: "Premium seat", group: "Seats", icon: Armchair, width: 70, height: 70, properties: { category: "premium", tier: "premium", hasPowerSocket: true } },
   { key: "seat-cubicle", type: "seat", label: "Cubicle seat", group: "Seats", icon: SquareStack, width: 80, height: 80, properties: { category: "private_cubicle", tier: "premium", hasPowerSocket: true } },
+  { key: "seat-cabin", type: "seat", label: "Cabin seat", group: "Seats", icon: DoorClosed, width: 120, height: 150, properties: { category: "private_cubicle", tier: "premium", hasPowerSocket: true, cabin: { door: "back", swing: "right", height: 150 } } },
   { key: "seat-exam", type: "seat", label: "Exam seat", group: "Seats", icon: Armchair, width: 60, height: 60, properties: { category: "examination" } },
   { key: "bay-car", type: "parking_bay", label: "Car bay", group: "Parking", icon: Car, width: 250, height: 500, properties: { vehicle: "car", category: "car_bay" } },
   { key: "bay-two-wheeler", type: "parking_bay", label: "Two-wheeler bay", group: "Parking", icon: Bike, width: 100, height: 200, properties: { vehicle: "two_wheeler", category: "two_wheeler_bay" } },
@@ -88,7 +90,7 @@ export function createFromCatalog(item: CatalogItem, cx: number, cy: number, sea
     height: item.height,
     rotation: 0,
   };
-  if (item.properties) obj.properties = { ...item.properties };
+  if (item.properties) obj.properties = { ...item.properties, ...(item.properties.cabin ? { cabin: { ...item.properties.cabin } } : {}) };
   if (item.text) obj.label = item.text;
   if (isBookable(obj)) obj.seatNumber = seatNumber ?? (obj.type === "parking_bay" ? "P01" : "S01");
   return obj;

@@ -136,6 +136,17 @@ SCHEMA = {
                         "vehicle": {"enum": list(VEHICLES)},
                         # wall, partition, lane: how far the middle bows out from straight (cm)
                         "bend": {"type": "number", "minimum": -50000, "maximum": 50000},
+                        # seat: closed in by panels on every side, with a door in the back or a side
+                        "cabin": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["door"],
+                            "properties": {
+                                "door": {"enum": ["back", "left", "right"]},
+                                "swing": {"enum": ["left", "right", "none"]},
+                                "height": {"type": "number", "minimum": 50, "maximum": 400},
+                            },
+                        },
                     },
                 },
             },
